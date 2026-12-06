@@ -1,0 +1,1535 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>教師課堂控制 Dashboard — Classroom Live Tracker V0.1</title>
+  <style>
+:root {
+  --bg: #f5f7fa;
+  --surface: #ffffff;
+  --border: #d8dee6;
+  --text: #1f2937;
+  --muted: #6b7280;
+  --primary: #1d4ed8;
+  --primary-hover: #1e40af;
+  --success: #15803d;
+  --success-bg: #dcfce7;
+  --warn: #b45309;
+  --warn-bg: #fef3c7;
+  --danger: #b91c1c;
+  --danger-bg: #fee2e2;
+  --neutral-bg: #f3f4f6;
+  --radius: 8px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+a {
+  color: var(--primary);
+}
+
+.container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+  background: #f9fafb;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #991b1b;
+}
+
+.btn-success {
+  background: var(--success);
+  border-color: var(--success);
+  color: #fff;
+}
+
+.btn-success:hover:not(:disabled) {
+  background: #166534;
+}
+
+.btn-warn {
+  background: #d97706;
+  border-color: #d97706;
+  color: #fff;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--neutral-bg);
+  color: var(--text);
+}
+
+.badge-ok { background: var(--success-bg); color: var(--success); }
+.badge-warn { background: var(--warn-bg); color: var(--warn); }
+.badge-danger { background: var(--danger-bg); color: var(--danger); }
+.badge-primary { background: #dbeafe; color: #1e40af; }
+
+input[type="text"],
+input[type="number"],
+select {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 15px;
+  background: #fff;
+  color: var(--text);
+}
+
+.notice-banner {
+  padding: 10px 14px;
+  border-radius: 6px;
+  margin-bottom: 12px;
+  font-size: 14px;
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.notice-banner.danger {
+  border-color: #fca5a5;
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.notice-banner.info {
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #1e40af;
+}
+
+.clt-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(17, 24, 39, 0.92);
+  color: #ffffff;
+  text-align: center;
+}
+
+.clt-overlay[hidden] {
+  display: none;
+}
+
+.clt-overlay-box {
+  max-width: 520px;
+  width: 100%;
+  background: #1f2937;
+  border: 2px solid #60a5fa;
+  border-radius: 12px;
+  padding: 32px 24px;
+}
+
+.clt-overlay-box h2 {
+  margin: 0 0 12px;
+  font-size: 30px;
+  color: #fef08a;
+}
+
+.clt-overlay-box p {
+  margin: 8px 0;
+  font-size: 17px;
+  color: #e5e7eb;
+}
+
+.clt-locked-placeholder {
+  padding: 28px 16px;
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--neutral-bg);
+  color: var(--muted);
+  text-align: center;
+  font-weight: 600;
+}
+
+.hidden, [hidden] {
+  display: none !important;
+}
+
+.clt-demo-bar-raised {
+  position: fixed;
+  bottom: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: 10001;
+}
+
+
+</style>
+  <style>
+.dash-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.dash-grid-top {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 16px;
+}
+
+.info-kv {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 6px 10px;
+  font-size: 14px;
+}
+
+.info-kv dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.info-kv dd {
+  margin: 0;
+  word-break: break-all;
+}
+
+.join-code-big {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: var(--primary);
+}
+
+.pause-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.btn-pause-big {
+  flex: 1 1 220px;
+  padding: 14px 20px;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.section-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.sec-ctrl-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fafbfc;
+}
+
+.quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ack-box {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  font-size: 13px;
+  margin-top: 10px;
+}
+
+.matrix-wrap {
+  overflow-x: auto;
+}
+
+table.matrix {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+table.matrix th,
+table.matrix td {
+  border: 1px solid var(--border);
+  padding: 6px 8px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+table.matrix th {
+  background: #f1f5f9;
+  font-weight: 700;
+}
+
+td.cell-first-correct { background: #dcfce7; color: #15803d; font-weight: 700; cursor: pointer; }
+td.cell-retry-correct { background: #ffedd5; color: #c2410c; font-weight: 700; cursor: pointer; }
+td.cell-wrong { background: #fee2e2; color: #b91c1c; font-weight: 700; cursor: pointer; }
+td.cell-unanswered { background: #f3f4f6; color: #6b7280; }
+td.cell-locked { background: #e5e7eb; color: #4b5563; }
+
+.stats-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.kpi-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #fafbfc;
+}
+
+.kpi-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.kpi-val {
+  font-size: 22px;
+  font-weight: 800;
+  margin-top: 2px;
+}
+
+.detail-panel {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #93c5fd;
+  border-radius: 8px;
+  background: #eff6ff;
+  font-size: 13px;
+}
+
+</style>
+</head>
+<body>
+  <div class="container">
+    <div class="card dash-header">
+      <div>
+        <h1 style="margin:0;font-size:22px;">教師課堂控制 Dashboard</h1>
+        <div id="mode-indicator" style="font-size:13px;color:var(--muted);">載入中…</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button type="button" id="refresh-btn" class="btn">手動刷新</button>
+        </div>
+    </div>
+
+    <div id="dash-error" class="notice-banner danger" hidden></div>
+
+    <div class="dash-grid-top">
+      <!-- 區域 A：課堂資訊與建立 -->
+      <section class="card" id="area-a">
+        <h2 style="margin-top:0;font-size:18px;">區域 A：課堂資訊</h2>
+
+        <form id="create-session-form" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border);">
+          <div>
+            <label for="new-class-name" style="display:block;font-size:12px;font-weight:600;">班別</label>
+            <input id="new-class-name" type="text" value="2A" style="width:90px;" required />
+          </div>
+          <div style="flex:1 1 200px;">
+            <label for="new-activity-id" style="display:block;font-size:12px;font-weight:600;">教材</label>
+            <select id="new-activity-id" style="width:100%;"></select>
+          </div>
+          <button type="submit" id="create-session-btn" class="btn btn-primary">建立新課堂</button>
+        </form>
+
+        <div style="margin-bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <label for="session-select" style="font-size:13px;font-weight:600;">切換課堂：</label>
+          <select id="session-select" style="flex:1 1 220px;"></select>
+        </div>
+
+        <dl class="info-kv" id="session-info-kv">
+          <dt>班別</dt><dd id="info-class">—</dd>
+          <dt>課堂名稱</dt><dd id="info-activity">—</dd>
+          <dt>課堂代碼</dt><dd><span id="info-join-code" class="join-code-big">—</span></dd>
+          <dt>學生加入連結</dt>
+          <dd>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <a id="info-join-link" href="#" target="_blank" rel="noopener">—</a>
+              <button type="button" id="copy-link-btn" class="btn" style="padding:4px 8px;font-size:12px;" disabled>複製連結</button>
+            </div>
+          </dd>
+          <dt>已加入人數</dt><dd id="info-joined-count">0</dd>
+          <dt>課堂狀態</dt><dd><span id="info-status" class="badge">—</span></dd>
+          <dt>最後更新</dt><dd id="info-updated-at">—</dd>
+        </dl>
+      </section>
+
+      <!-- 區域 B：課堂控制中心 -->
+      <section class="card" id="area-b">
+        <h2 style="margin-top:0;font-size:18px;">區域 B：課堂控制中心</h2>
+
+        <div class="pause-row">
+          <button type="button" id="pause-all-btn" class="btn btn-danger btn-pause-big" disabled>暫停全班作答</button>
+          <button type="button" id="resume-all-btn" class="btn btn-success btn-pause-big" disabled>恢復全班作答</button>
+        </div>
+
+        <div id="section-controls" class="section-controls"></div>
+        <div id="quick-actions" class="quick-actions"></div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+          <input id="announcement-input" type="text" maxlength="200" placeholder="輸入教師公告（最多 200 字）" style="flex:1 1 220px;" />
+          <button type="button" id="send-announcement-btn" class="btn btn-primary" disabled>發佈公告</button>
+          <button type="button" id="clear-announcement-btn" class="btn" disabled>清除公告</button>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button type="button" id="end-session-btn" class="btn btn-danger" disabled>結束課堂</button>
+          <div id="end-confirm-bar" hidden style="display:flex;gap:6px;align-items:center;background:#fee2e2;padding:6px 10px;border-radius:6px;">
+            <span style="font-size:13px;font-weight:600;color:#991b1b;">確定要結束課堂？結束後將停止所有作答：</span>
+            <button type="button" id="confirm-end-btn" class="btn btn-danger" style="padding:4px 10px;">確認結束</button>
+            <button type="button" id="cancel-end-btn" class="btn" style="padding:4px 10px;">取消</button>
+          </div>
+          <button type="button" id="export-csv-btn" class="btn" disabled>匯出 CSV 成績表</button>
+        </div>
+
+        <div class="ack-box" id="ack-box">
+          <div id="ack-summary" style="font-weight:700;">尚未選擇課堂</div>
+          <div id="ack-unconfirmed" style="color:var(--muted);margin-top:4px;"></div>
+          <div id="ack-offline" style="color:var(--warn);margin-top:4px;"></div>
+          <div style="color:var(--muted);margin-top:6px;">提醒：離線裝置無法即時收到遠端暫停指令。</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 區域 C：學生作答矩陣 -->
+    <section class="card" id="area-c">
+      <h2 style="margin-top:0;font-size:18px;">區域 C：學生作答矩陣</h2>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
+        圖例：<span class="badge badge-ok">✓ 首次正確</span>
+        <span class="badge badge-warn">重試✓ 重試後正確</span>
+        <span class="badge badge-danger">× 錯誤</span>
+        <span class="badge">未答</span>
+        <span class="badge">🔒 Section 鎖定</span>
+        （點擊儲存格可查看詳細作答紀錄）
+      </div>
+      <div class="matrix-wrap">
+        <table class="matrix" id="matrix-table">
+          <thead id="matrix-head"></thead>
+          <tbody id="matrix-body"></tbody>
+        </table>
+      </div>
+      <div id="cell-detail-panel" class="detail-panel" hidden></div>
+    </section>
+
+    <!-- 區域 D：整體表現 -->
+    <section class="card" id="area-d">
+      <h2 style="margin-top:0;font-size:18px;">區域 D：整體表現</h2>
+      <div class="stats-kpis" id="stats-kpis">
+        <div class="kpi-card"><div class="kpi-label">已加入學生</div><div class="kpi-val" id="kpi-joined">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">已作答學生</div><div class="kpi-val" id="kpi-answered">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">已完成全部題目</div><div class="kpi-val" id="kpi-completed">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">全班平均完成率</div><div class="kpi-val" id="kpi-avg-comp">0%</div></div>
+        <div class="kpi-card"><div class="kpi-label">最多人答錯題目</div><div class="kpi-val" id="kpi-most-missed">—</div></div>
+      </div>
+
+      <div class="matrix-wrap">
+        <table class="matrix" id="question-stats-table">
+          <thead>
+            <tr>
+              <th>題號</th>
+              <th>作答人數</th>
+              <th>首次答對率</th>
+              <th>最終答對率</th>
+            </tr>
+          </thead>
+          <tbody id="question-stats-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+window.CLT_CONFIG = {"mode":"gas","studentEndpoint":"","studentSiteBase":""};
+
+</script>
+  <script>
+/* Classroom Live Tracker V0.1 — Activity Registry */
+var CLT_ACTIVITIES = [
+  {
+    id: 'MATH-POC-001',
+    version: '0.1.0',
+    title: 'Math Classroom Lab — 數學互動課堂',
+    url: 'activities/math-demo.html',
+    gasPage: 'math-demo',
+    sections: [
+      {
+        id: 'A',
+        title: 'Section A：整數運算',
+        questions: [
+          { id: 'A1', text: '1. 5 + 3 = ?', answer: 8 },
+          { id: 'A2', text: '2. 12 − 7 = ?', answer: 5 },
+          { id: 'A3', text: '3. −3 + 8 = ?', answer: 5 }
+        ]
+      },
+      {
+        id: 'B',
+        title: 'Section B：簡單代數',
+        questions: [
+          { id: 'B1', text: '1. x + 3 = 7，求 x。', answer: 4 },
+          { id: 'B2', text: '2. 2x = 10，求 x。', answer: 5 },
+          { id: 'B3', text: '3. 3x + 1 = 10，求 x。', answer: 3 }
+        ]
+      },
+      {
+        id: 'C',
+        title: 'Section C：簡單幾何',
+        questions: [
+          { id: 'C1', text: '1. 長方形長 5 cm、闊 3 cm，求面積。', answer: 15 },
+          { id: 'C2', text: '2. 正方形邊長 4 cm，求周界。', answer: 16 },
+          { id: 'C3', text: '3. 三角形底 6 cm、高 4 cm，求面積。', answer: 12 }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'MATH-POC-002',
+    version: '0.1.0',
+    title: '極簡數學練習（SDK 跨教材驗證）',
+    url: 'activities/second-demo.html',
+    gasPage: 'second-demo',
+    sections: [
+      {
+        id: 'A',
+        title: 'Section A：快速練習',
+        questions: [
+          { id: 'A1', text: '1. 6 × 7 = ?', answer: 42 }
+        ]
+      },
+      {
+        id: 'B',
+        title: 'Section B：延伸',
+        questions: [
+          { id: 'B1', text: '1. 20 ÷ 4 = ?', answer: 5 }
+        ]
+      }
+    ]
+  }
+];
+
+if (typeof window !== 'undefined') {
+  window.CLT_ACTIVITIES = CLT_ACTIVITIES;
+}
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = CLT_ACTIVITIES;
+}
+
+</script>
+  <script>
+/* Classroom Live Tracker V0.1 — Teacher Dashboard Pure Stats & CSV Helpers */
+var CLTStats = (function () {
+  'use strict';
+
+  function computeDashboardStats(params) {
+    var participants = params.participants || [];
+    var answers = params.answers || [];
+    var state = params.state || { stateVersion: 1, sections: {} };
+    var questionIds = params.questionIds || ['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3'];
+    var nowMs = typeof params.nowMs === 'number' ? params.nowMs : Date.now();
+    var offlineThresholdMs = typeof params.offlineThresholdMs === 'number' ? params.offlineThresholdMs : 20000;
+
+    // Sort answers by server_timestamp then attempt ascending for deterministic history
+    var sortedAnswers = answers.slice().sort(function (a, b) {
+      var tsCmp = String(a.server_timestamp || '').localeCompare(String(b.server_timestamp || ''));
+      if (tsCmp !== 0) return tsCmp;
+      return (Number(a.attempt) || 0) - (Number(b.attempt) || 0);
+    });
+
+    var byParticipant = Object.create(null);
+    for (var i = 0; i < participants.length; i++) {
+      var p = participants[i];
+      byParticipant[p.participant_id] = {
+        participant: p,
+        cells: Object.create(null)
+      };
+    }
+
+    var seenEventIds = Object.create(null);
+    for (var j = 0; j < sortedAnswers.length; j++) {
+      var ans = sortedAnswers[j];
+      if (ans.event_id) {
+        if (seenEventIds[ans.event_id]) continue;
+        seenEventIds[ans.event_id] = true;
+      }
+      var entry = byParticipant[ans.participant_id];
+      if (!entry) continue;
+      var qid = ans.question_id;
+      if (!entry.cells[qid]) {
+        entry.cells[qid] = {
+          attempts: [],
+          firstCorrect: Boolean(ans.correct),
+          finalCorrect: Boolean(ans.correct),
+          latestAnswer: ans.answer,
+          attemptCount: 0
+        };
+      }
+      var cell = entry.cells[qid];
+      cell.attempts.push(ans);
+      cell.attemptCount = cell.attempts.length;
+      cell.latestAnswer = ans.answer;
+      if (ans.correct) {
+        cell.finalCorrect = true;
+      }
+    }
+
+    var stateVersion = Number(state.stateVersion) || 1;
+    var sections = state.sections || {};
+    var rows = [];
+    var ackCount = 0;
+    var unconfirmed = [];
+    var possiblyOffline = [];
+    var answeredStudentCount = 0;
+    var completedAllCount = 0;
+    var totalCompletionSum = 0;
+
+    var sortedParticipants = participants.slice().sort(function (a, b) {
+      return String(a.student_identifier).localeCompare(String(b.student_identifier));
+    });
+
+    for (var k = 0; k < sortedParticipants.length; k++) {
+      var part = sortedParticipants[k];
+      var record = byParticipant[part.participant_id];
+      var ackVer = Number(part.last_acknowledged_state_version) || 0;
+      var isConfirmed = ackVer >= stateVersion;
+      if (isConfirmed) {
+        ackCount += 1;
+      } else {
+        unconfirmed.push(part);
+      }
+
+      var lastSeenMs = part.last_seen_at ? Date.parse(part.last_seen_at) : 0;
+      var isOffline = !lastSeenMs || (nowMs - lastSeenMs > offlineThresholdMs);
+      if (isOffline) {
+        possiblyOffline.push(part);
+      }
+
+      var cellMap = Object.create(null);
+      var answeredQ = 0;
+      var firstTryCorrectQ = 0;
+      var finalCorrectQ = 0;
+
+      for (var q = 0; q < questionIds.length; q++) {
+        var qid2 = questionIds[q];
+        var secId = qid2.charAt(0);
+        var isLocked = sections[secId] !== 'OPEN';
+        var cellData = record.cells[qid2] || null;
+        var status;
+        if (!cellData) {
+          status = isLocked ? 'LOCKED' : 'UNANSWERED';
+        } else {
+          answeredQ += 1;
+          if (cellData.firstCorrect) {
+            firstTryCorrectQ += 1;
+            finalCorrectQ += 1;
+            status = 'FIRST_CORRECT';
+          } else if (cellData.finalCorrect) {
+            finalCorrectQ += 1;
+            status = 'RETRY_CORRECT';
+          } else {
+            status = 'WRONG';
+          }
+        }
+        cellMap[qid2] = {
+          status: status,
+          locked: isLocked,
+          data: cellData
+        };
+      }
+
+      if (answeredQ > 0) answeredStudentCount += 1;
+      if (questionIds.length > 0 && answeredQ === questionIds.length) completedAllCount += 1;
+      totalCompletionSum += questionIds.length > 0 ? (answeredQ / questionIds.length) : 0;
+
+      rows.push({
+        participant: part,
+        cells: cellMap,
+        answeredCount: answeredQ,
+        totalQuestions: questionIds.length,
+        firstTryAccuracy: answeredQ > 0 ? (firstTryCorrectQ / answeredQ) : null,
+        finalAccuracy: answeredQ > 0 ? (finalCorrectQ / answeredQ) : null,
+        isConfirmed: isConfirmed,
+        isOffline: isOffline
+      });
+    }
+
+    var questionStats = [];
+    var mostMissed = null;
+    for (var qi = 0; qi < questionIds.length; qi++) {
+      var qId = questionIds[qi];
+      var attempted = 0;
+      var finalCorrect = 0;
+      var firstCorrect = 0;
+      var wrongOnly = 0;
+      for (var r = 0; r < rows.length; r++) {
+        var c = rows[r].cells[qId];
+        if (c && c.data) {
+          attempted += 1;
+          if (c.data.finalCorrect) finalCorrect += 1;
+          else wrongOnly += 1;
+          if (c.data.firstCorrect) firstCorrect += 1;
+        }
+      }
+      var wrongOrRetry = attempted - firstCorrect;
+      var qStat = {
+        questionId: qId,
+        attemptedCount: attempted,
+        finalCorrectCount: finalCorrect,
+        firstCorrectCount: firstCorrect,
+        wrongOnlyCount: wrongOnly,
+        correctRate: attempted > 0 ? (finalCorrect / attempted) : null,
+        firstTryRate: attempted > 0 ? (firstCorrect / attempted) : null
+      };
+      questionStats.push(qStat);
+      if (attempted > 0) {
+        if (!mostMissed || wrongOnly > mostMissed.wrongOnlyCount ||
+            (wrongOnly === mostMissed.wrongOnlyCount && wrongOrRetry > mostMissed.wrongOrRetry)) {
+          mostMissed = {
+            questionId: qId,
+            wrongOnlyCount: wrongOnly,
+            wrongOrRetry: wrongOrRetry,
+            attemptedCount: attempted,
+            correctRate: qStat.correctRate
+          };
+        }
+      }
+    }
+
+    return {
+      totalJoined: participants.length,
+      answeredStudentCount: answeredStudentCount,
+      completedAllCount: completedAllCount,
+      avgCompletionRate: participants.length > 0 ? (totalCompletionSum / participants.length) : 0,
+      ackCount: ackCount,
+      unconfirmed: unconfirmed,
+      possiblyOffline: possiblyOffline,
+      rows: rows,
+      questionStats: questionStats,
+      mostMissed: mostMissed && (mostMissed.wrongOnlyCount > 0 || mostMissed.wrongOrRetry > 0) ? mostMissed : null
+    };
+  }
+
+  function escapeCsvCell(val) {
+    var s = String(val === undefined || val === null ? '' : val);
+    var trimmed = s.replace(/^\s+|\s+$/g, '');
+    if (trimmed && /^[=+\-@]/.test(trimmed) && !/^[+-]?\d+(\.\d+)?$/.test(trimmed)) {
+      s = "'" + s;
+    } else if (/^[\t\r\n]/.test(s)) {
+      s = "'" + s;
+    }
+    if (/[",\n\r]/.test(s)) {
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+    return s;
+  }
+
+  function buildSessionCsv(stats, questionIds) {
+    var qIds = questionIds || ['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3'];
+    var headers = ['學號', '完成題數', '總題數', '首次答對率', '最終答對率', '最後同步時間', '已確認版本'];
+    for (var i = 0; i < qIds.length; i++) {
+      headers.push(qIds[i] + '_狀態');
+      headers.push(qIds[i] + '_最後答案');
+      headers.push(qIds[i] + '_嘗試次數');
+    }
+    var lines = [headers.map(escapeCsvCell).join(',')];
+
+    for (var r = 0; r < stats.rows.length; r++) {
+      var row = stats.rows[r];
+      var line = [
+        row.participant.student_identifier,
+        row.answeredCount,
+        row.totalQuestions,
+        row.firstTryAccuracy === null ? '' : Math.round(row.firstTryAccuracy * 100) + '%',
+        row.finalAccuracy === null ? '' : Math.round(row.finalAccuracy * 100) + '%',
+        row.participant.last_seen_at || '',
+        row.participant.last_acknowledged_state_version || 0
+      ];
+      for (var q = 0; q < qIds.length; q++) {
+        var c = row.cells[qIds[q]];
+        line.push(c ? c.status : 'UNANSWERED');
+        line.push(c && c.data ? c.data.latestAnswer : '');
+        line.push(c && c.data ? c.data.attemptCount : 0);
+      }
+      lines.push(line.map(escapeCsvCell).join(','));
+    }
+
+    // UTF-8 BOM for Excel compatibility with Traditional Chinese
+    return '\uFEFF' + lines.join('\r\n');
+  }
+
+  return {
+    computeDashboardStats: computeDashboardStats,
+    escapeCsvCell: escapeCsvCell,
+    buildSessionCsv: buildSessionCsv
+  };
+})();
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = CLTStats;
+}
+
+</script>
+  <script>
+/* Classroom Live Tracker V0.1 — Teacher Dashboard Controller */
+(function (global) {
+  'use strict';
+
+  var mode = (global.CLT_CONFIG && global.CLT_CONFIG.mode) || 'demo';
+  var pollIntervalMs = 5000;
+  if (mode === 'demo' && global.location && global.location.search) {
+    var qs = new URLSearchParams(global.location.search);
+    var pMs = parseInt(qs.get('pollMs') || '', 10);
+    if (isFinite(pMs) && pMs >= 200 && pMs <= 30000) {
+      pollIntervalMs = pMs;
+    }
+  }
+
+  function callTeacherApi(action, payload) {
+    if (mode === 'gas') {
+      return new Promise(function (resolve, reject) {
+        if (!global.google || !google.script || !google.script.run) {
+          reject(new Error('google.script.run 不可用'));
+          return;
+        }
+        google.script.run
+          .withSuccessHandler(function (res) {
+            resolve(typeof res === 'string' ? JSON.parse(res) : res);
+          })
+          .withFailureHandler(function (err) {
+            reject(err || new Error('GAS 教師介面呼叫失敗'));
+          })
+          .teacherApi(action, JSON.stringify(payload || {}));
+      });
+    }
+    if (!global.CLTMockBackend) {
+      return Promise.reject(new Error('找不到 CLTMockBackend'));
+    }
+    return global.CLTMockBackend.teacher(action, payload || {});
+  }
+
+  var activities = global.CLT_ACTIVITIES || [];
+  function findActivity(activityId) {
+    for (var i = 0; i < activities.length; i++) {
+      if (activities[i].id === activityId) return activities[i];
+    }
+    return activities[0];
+  }
+
+  function getQuestionIdsForActivity(activity) {
+    var ids = [];
+    for (var i = 0; i < activity.sections.length; i++) {
+      var qs = activity.sections[i].questions || [];
+      for (var j = 0; j < qs.length; j++) {
+        ids.push(qs[j].id);
+      }
+    }
+    return ids;
+  }
+
+  var currentSessionId = '';
+  var currentSession = null;
+  var currentState = null;
+  var currentParticipants = [];
+  var answersBySession = {}; // { [sessionId]: { cursor: 0, list: [] } }
+  var lastStats = null;
+  var pollTimer = null;
+
+  var modeIndicator = document.getElementById('mode-indicator');
+  var dashError = document.getElementById('dash-error');
+  var refreshBtn = document.getElementById('refresh-btn');
+  var resetDemoBtn = document.getElementById('reset-demo-btn');
+  var createForm = document.getElementById('create-session-form');
+  var newClassInput = document.getElementById('new-class-name');
+  var newActSelect = document.getElementById('new-activity-id');
+  var sessionSelect = document.getElementById('session-select');
+
+  var infoClass = document.getElementById('info-class');
+  var infoActivity = document.getElementById('info-activity');
+  var infoJoinCode = document.getElementById('info-join-code');
+  var infoJoinLink = document.getElementById('info-join-link');
+  var copyLinkBtn = document.getElementById('copy-link-btn');
+  var infoJoinedCount = document.getElementById('info-joined-count');
+  var infoStatus = document.getElementById('info-status');
+  var infoUpdatedAt = document.getElementById('info-updated-at');
+
+  var pauseAllBtn = document.getElementById('pause-all-btn');
+  var resumeAllBtn = document.getElementById('resume-all-btn');
+  var sectionControlsEl = document.getElementById('section-controls');
+  var quickActionsEl = document.getElementById('quick-actions');
+  var announcementInput = document.getElementById('announcement-input');
+  var sendAnnBtn = document.getElementById('send-announcement-btn');
+  var clearAnnBtn = document.getElementById('clear-announcement-btn');
+  var endSessionBtn = document.getElementById('end-session-btn');
+  var endConfirmBar = document.getElementById('end-confirm-bar');
+  var confirmEndBtn = document.getElementById('confirm-end-btn');
+  var cancelEndBtn = document.getElementById('cancel-end-btn');
+  var exportCsvBtn = document.getElementById('export-csv-btn');
+
+  var ackSummary = document.getElementById('ack-summary');
+  var ackUnconfirmed = document.getElementById('ack-unconfirmed');
+  var ackOffline = document.getElementById('ack-offline');
+
+  var matrixHead = document.getElementById('matrix-head');
+  var matrixBody = document.getElementById('matrix-body');
+  var cellDetailPanel = document.getElementById('cell-detail-panel');
+
+  var kpiJoined = document.getElementById('kpi-joined');
+  var kpiAnswered = document.getElementById('kpi-answered');
+  var kpiCompleted = document.getElementById('kpi-completed');
+  var kpiAvgComp = document.getElementById('kpi-avg-comp');
+  var kpiMostMissed = document.getElementById('kpi-most-missed');
+  var qStatsBody = document.getElementById('question-stats-body');
+
+  modeIndicator.textContent = mode === 'gas'
+    ? '模式：Google Apps Script 教師專用 Web App'
+    : '模式：本機 Demo Mode（僅供同瀏覽器分頁模擬測試）';
+
+  if (mode === 'gas') {
+    var demoNodes = document.querySelectorAll('[data-demo-only]');
+    for (var di = 0; di < demoNodes.length; di++) {
+      demoNodes[di].hidden = true;
+    }
+  }
+
+  for (var ai = 0; ai < activities.length; ai++) {
+    var opt = document.createElement('option');
+    opt.value = activities[ai].id;
+    opt.textContent = activities[ai].title + ' (' + activities[ai].id + ')';
+    newActSelect.appendChild(opt);
+  }
+
+  function showError(msg) {
+    if (!msg) {
+      dashError.hidden = true;
+      return;
+    }
+    dashError.textContent = msg;
+    dashError.hidden = false;
+  }
+
+  function buildJoinUrl(session) {
+    if (!session) return '';
+    var act = findActivity(session.activity_id);
+    var cfg = global.CLT_CONFIG || {};
+    if (mode === 'gas' && cfg.studentEndpoint) {
+      return cfg.studentEndpoint + '?page=' + encodeURIComponent(act.gasPage || 'math-demo') + '&code=' + encodeURIComponent(session.join_code);
+    }
+    if (cfg.studentSiteBase) {
+      var base = cfg.studentSiteBase.replace(/\/+$/, '');
+      return base + '/' + act.url + '?code=' + encodeURIComponent(session.join_code);
+    }
+    var loc = global.location;
+    var rootPath = loc.pathname.replace(/\/teacher\/.*$/, '/');
+    return loc.origin + rootPath + act.url + '?code=' + encodeURIComponent(session.join_code);
+  }
+
+  function applyStateIfNewer(newState) {
+    if (!newState) return;
+    if (!currentState || newState.stateVersion >= currentState.stateVersion) {
+      currentState = newState;
+    }
+  }
+
+  var renderedSectionsKey = '';
+  var secControlNodes = {}; // { [secId]: { badge, btn } }
+  var quickActionBtns = [];
+  var renderedMatrixHeadKey = '';
+
+  function ensureSectionControls(secKeys) {
+    var key = secKeys.join(',');
+    if (key === renderedSectionsKey) return;
+    renderedSectionsKey = key;
+    secControlNodes = {};
+    quickActionBtns = [];
+    sectionControlsEl.textContent = '';
+    quickActionsEl.textContent = '';
+
+    for (var si = 0; si < secKeys.length; si++) {
+      (function (secId) {
+        var card = document.createElement('div');
+        card.className = 'sec-ctrl-card';
+
+        var label = document.createElement('strong');
+        label.textContent = 'Section ' + secId;
+        var badge = document.createElement('span');
+        badge.className = 'badge';
+
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'toggle-sec-' + secId;
+        btn.addEventListener('click', function () {
+          mutateControl('setSectionState', function () {
+            var currentlyOpen = currentState && currentState.sections && currentState.sections[secId] === 'OPEN';
+            var patch = {};
+            patch[secId] = currentlyOpen ? 'LOCKED' : 'OPEN';
+            return { sessionId: currentSessionId, sections: patch };
+          });
+        });
+
+        card.appendChild(label);
+        card.appendChild(badge);
+        card.appendChild(btn);
+        sectionControlsEl.appendChild(card);
+        secControlNodes[secId] = { badge: badge, btn: btn };
+      })(secKeys[si]);
+    }
+
+    function addQuickBtn(label, id, mapFn) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn';
+      b.id = id;
+      b.textContent = label;
+      b.addEventListener('click', function () {
+        mutateControl('setSectionState', function () {
+          var keysNow = Object.keys((currentState && currentState.sections) || {});
+          var next = {};
+          for (var i = 0; i < keysNow.length; i++) {
+            next[keysNow[i]] = mapFn(keysNow[i]);
+          }
+          return { sessionId: currentSessionId, sections: next };
+        });
+      });
+      quickActionsEl.appendChild(b);
+      quickActionBtns.push(b);
+    }
+
+    addQuickBtn('全部開放', 'quick-open-all', function () { return 'OPEN'; });
+    addQuickBtn('全部鎖定', 'quick-lock-all', function () { return 'LOCKED'; });
+    for (var qi = 0; qi < secKeys.length; qi++) {
+      (function (targetSec) {
+        addQuickBtn('只開放 Section ' + targetSec, 'quick-only-' + targetSec, function (s) {
+          return s === targetSec ? 'OPEN' : 'LOCKED';
+        });
+      })(secKeys[qi]);
+    }
+  }
+
+  function renderDashboard() {
+    if (!currentSession || !currentState) {
+      infoClass.textContent = '—';
+      infoActivity.textContent = '—';
+      infoJoinCode.textContent = '—';
+      infoJoinLink.textContent = '—';
+      infoJoinLink.href = '#';
+      copyLinkBtn.disabled = true;
+      infoJoinedCount.textContent = '0';
+      infoStatus.textContent = '尚未選擇課堂';
+      infoStatus.className = 'badge';
+      infoUpdatedAt.textContent = '—';
+      pauseAllBtn.disabled = true;
+      resumeAllBtn.disabled = true;
+      sendAnnBtn.disabled = true;
+      clearAnnBtn.disabled = true;
+      endSessionBtn.disabled = true;
+      exportCsvBtn.disabled = true;
+      renderedSectionsKey = '';
+      renderedMatrixHeadKey = '';
+      sectionControlsEl.textContent = '';
+      quickActionsEl.textContent = '';
+      matrixHead.textContent = '';
+      matrixBody.textContent = '';
+      qStatsBody.textContent = '';
+      ackSummary.textContent = '請先建立新課堂或選擇現有課堂';
+      ackUnconfirmed.textContent = '';
+      ackOffline.textContent = '';
+      return;
+    }
+
+    var act = findActivity(currentSession.activity_id);
+    var qIds = getQuestionIdsForActivity(act);
+    var isEnded = currentSession.status === 'ENDED' || currentState.sessionStatus === 'ENDED';
+    var joinUrl = buildJoinUrl(currentSession);
+
+    infoClass.textContent = currentSession.class_name;
+    infoActivity.textContent = act.title;
+    infoJoinCode.textContent = currentSession.join_code;
+    infoJoinLink.textContent = joinUrl;
+    infoJoinLink.href = joinUrl;
+    copyLinkBtn.disabled = false;
+    infoJoinedCount.textContent = String(currentParticipants.length);
+    infoStatus.textContent = isEnded ? '已結束 (ENDED)' : (currentState.globalPaused ? '全班暫停中' : '進行中 (ACTIVE)');
+    infoStatus.className = 'badge ' + (isEnded ? 'badge-danger' : (currentState.globalPaused ? 'badge-warn' : 'badge-ok'));
+    infoUpdatedAt.textContent = currentState.updatedAt || currentSession.created_at;
+
+    pauseAllBtn.disabled = isEnded || currentState.globalPaused;
+    resumeAllBtn.disabled = isEnded || !currentState.globalPaused;
+    sendAnnBtn.disabled = isEnded;
+    clearAnnBtn.disabled = isEnded;
+    endSessionBtn.disabled = isEnded;
+    exportCsvBtn.disabled = false;
+
+    if (document.activeElement !== announcementInput && announcementInput.value === '' && currentState.announcement) {
+      announcementInput.value = currentState.announcement;
+    }
+
+    // Section controls (updated in-place so buttons keep identity/focus across polls)
+    var secKeys = Object.keys(currentState.sections || {});
+    ensureSectionControls(secKeys);
+    for (var si = 0; si < secKeys.length; si++) {
+      var secId = secKeys[si];
+      var isOpen = currentState.sections[secId] === 'OPEN';
+      var nodes = secControlNodes[secId];
+      if (nodes) {
+        nodes.badge.className = 'badge ' + (isOpen ? 'badge-ok' : 'badge-warn');
+        nodes.badge.textContent = isOpen ? '開放中' : '已鎖定';
+        nodes.btn.className = 'btn ' + (isOpen ? 'btn-warn' : 'btn-primary');
+        nodes.btn.textContent = isOpen ? '鎖定 ' + secId : '解鎖 ' + secId;
+        nodes.btn.disabled = isEnded;
+      }
+    }
+    for (var qbi = 0; qbi < quickActionBtns.length; qbi++) {
+      quickActionBtns[qbi].disabled = isEnded;
+    }
+
+    // Compute stats
+    var ansBucket = answersBySession[currentSessionId] || { cursor: 0, list: [] };
+    var stats = global.CLTStats.computeDashboardStats({
+      participants: currentParticipants,
+      answers: ansBucket.list,
+      state: currentState,
+      questionIds: qIds,
+      nowMs: Date.now()
+    });
+    lastStats = { stats: stats, qIds: qIds };
+
+    // Ack summary
+    if (currentState.globalPaused) {
+      ackSummary.textContent = '全班已暫停：' + stats.ackCount + '/' + stats.totalJoined + ' 名學生已確認（狀態 v' + currentState.stateVersion + '）';
+    } else {
+      ackSummary.textContent = '最新控制狀態 v' + currentState.stateVersion + '：' + stats.ackCount + '/' + stats.totalJoined + ' 名學生已確認';
+    }
+    ackUnconfirmed.textContent = stats.unconfirmed.length > 0
+      ? '尚未確認最新狀態：' + stats.unconfirmed.map(function (p) { return p.student_identifier; }).join('、')
+      : (stats.totalJoined > 0 ? '所有已加入學生已確認最新狀態。' : '');
+    ackOffline.textContent = stats.possiblyOffline.length > 0
+      ? '可能離線（超過 20 秒未同步）：' + stats.possiblyOffline.map(function (p) { return p.student_identifier; }).join('、')
+      : '';
+
+    // Matrix header
+    matrixHead.textContent = '';
+    var hr = document.createElement('tr');
+    var fixedHeads = ['學生'].concat(qIds).concat(['完成題數', '首次答對率', '最終答對率', '最後同步', '已確認版本', '操作']);
+    for (var hi = 0; hi < fixedHeads.length; hi++) {
+      var th = document.createElement('th');
+      th.textContent = fixedHeads[hi];
+      hr.appendChild(th);
+    }
+    matrixHead.appendChild(hr);
+
+    // Matrix rows
+    matrixBody.textContent = '';
+    for (var ri = 0; ri < stats.rows.length; ri++) {
+      (function (row) {
+        var tr = document.createElement('tr');
+        var tdId = document.createElement('td');
+        tdId.style.fontWeight = '700';
+        tdId.textContent = row.participant.student_identifier + (row.isOffline ? ' (離線?)' : '');
+        tr.appendChild(tdId);
+
+        for (var qk = 0; qk < qIds.length; qk++) {
+          (function (qId) {
+            var cell = row.cells[qId];
+            var td = document.createElement('td');
+            var lockMark = cell.locked && cell.data ? ' 🔒' : '';
+            if (cell.status === 'FIRST_CORRECT') {
+              td.className = 'cell-first-correct';
+              td.textContent = '✓' + lockMark;
+            } else if (cell.status === 'RETRY_CORRECT') {
+              td.className = 'cell-retry-correct';
+              td.textContent = '重試✓' + lockMark;
+            } else if (cell.status === 'WRONG') {
+              td.className = 'cell-wrong';
+              td.textContent = '×' + lockMark;
+            } else if (cell.status === 'LOCKED') {
+              td.className = 'cell-locked';
+              td.textContent = '🔒';
+            } else {
+              td.className = 'cell-unanswered';
+              td.textContent = '未答';
+            }
+            if (cell.data) {
+              td.addEventListener('click', function () {
+                showCellDetail(row.participant.student_identifier, qId, cell.data);
+              });
+            }
+            tr.appendChild(td);
+          })(qIds[qk]);
+        }
+
+        var tdComp = document.createElement('td');
+        tdComp.textContent = row.answeredCount + ' / ' + row.totalQuestions;
+        tr.appendChild(tdComp);
+
+        var tdFirst = document.createElement('td');
+        tdFirst.textContent = row.firstTryAccuracy === null ? '—' : Math.round(row.firstTryAccuracy * 100) + '%';
+        tr.appendChild(tdFirst);
+
+        var tdFinal = document.createElement('td');
+        tdFinal.textContent = row.finalAccuracy === null ? '—' : Math.round(row.finalAccuracy * 100) + '%';
+        tr.appendChild(tdFinal);
+
+        var tdSeen = document.createElement('td');
+        tdSeen.textContent = row.participant.last_seen_at ? row.participant.last_seen_at.slice(11, 19) : '—';
+        tr.appendChild(tdSeen);
+
+        var tdAck = document.createElement('td');
+        tdAck.textContent = 'v' + (row.participant.last_acknowledged_state_version || 0);
+        tr.appendChild(tdAck);
+
+        var tdAct = document.createElement('td');
+        var relBtn = document.createElement('button');
+        relBtn.type = 'button';
+        relBtn.className = 'btn';
+        relBtn.style.padding = '3px 8px';
+        relBtn.style.fontSize = '12px';
+        relBtn.textContent = row.participant.is_released ? '已重設' : '重設裝置';
+        relBtn.disabled = isEnded || row.participant.is_released;
+        relBtn.addEventListener('click', function () {
+          mutateControl('releaseStudent', {
+            sessionId: currentSessionId,
+            participantId: row.participant.participant_id
+          });
+        });
+        tdAct.appendChild(relBtn);
+        tr.appendChild(tdAct);
+
+        matrixBody.appendChild(tr);
+      })(stats.rows[ri]);
+    }
+
+    // Overall KPIs
+    kpiJoined.textContent = String(stats.totalJoined);
+    kpiAnswered.textContent = String(stats.answeredStudentCount);
+    kpiCompleted.textContent = String(stats.completedAllCount);
+    kpiAvgComp.textContent = Math.round(stats.avgCompletionRate * 100) + '%';
+    kpiMostMissed.textContent = stats.mostMissed
+      ? stats.mostMissed.questionId + '（' + Math.round(stats.mostMissed.correctRate * 100) + '% 對）'
+      : '暫無';
+
+    // Per-question stats
+    qStatsBody.textContent = '';
+    for (var qsi = 0; qsi < stats.questionStats.length; qsi++) {
+      var qs = stats.questionStats[qsi];
+      var qtr = document.createElement('tr');
+      var c1 = document.createElement('td'); c1.textContent = qs.questionId;
+      var c2 = document.createElement('td'); c2.textContent = String(qs.attemptedCount);
+      var c3 = document.createElement('td'); c3.textContent = qs.firstTryRate === null ? '—' : Math.round(qs.firstTryRate * 100) + '%';
+      var c4 = document.createElement('td'); c4.textContent = qs.correctRate === null ? '—' : Math.round(qs.correctRate * 100) + '%';
+      qtr.appendChild(c1); qtr.appendChild(c2); qtr.appendChild(c3); qtr.appendChild(c4);
+      qStatsBody.appendChild(qtr);
+    }
+  }
+
+  function showCellDetail(studentId, qId, cellData) {
+    cellDetailPanel.textContent = '';
+    var title = document.createElement('strong');
+    title.textContent = studentId + ' — 題目 ' + qId + ' 作答紀錄（共 ' + cellData.attempts.length + ' 次）：';
+    cellDetailPanel.appendChild(title);
+
+    var ul = document.createElement('ul');
+    ul.style.margin = '6px 0 0';
+    for (var i = 0; i < cellData.attempts.length; i++) {
+      var a = cellData.attempts[i];
+      var li = document.createElement('li');
+      li.textContent = '第 ' + a.attempt + ' 次：答案「' + a.answer + '」— ' +
+        (a.correct ? '正確' : '錯誤') + '（耗時 ' + Math.round((a.duration_ms || 0) / 1000) + ' 秒，伺服器時間 ' +
+        (a.server_timestamp ? a.server_timestamp.slice(11, 19) : '') + '）';
+      ul.appendChild(li);
+    }
+    cellDetailPanel.appendChild(ul);
+    cellDetailPanel.hidden = false;
+  }
+
+  var controlChain = Promise.resolve();
+
+  function mutateControl(action, payloadOrBuilder) {
+    showError('');
+    controlChain = controlChain.then(function () {
+      var payload = typeof payloadOrBuilder === 'function' ? payloadOrBuilder() : payloadOrBuilder;
+      return callTeacherApi(action, payload).then(function (res) {
+        if (!res || !res.ok) {
+          showError((res && res.error && res.error.message) || '操作失敗');
+          return;
+        }
+        if (res.data && res.data.session) {
+          currentSession = res.data.session;
+        }
+        if (res.data && res.data.state) {
+          applyStateIfNewer(res.data.state);
+        }
+        renderDashboard();
+      }).catch(function (err) {
+        showError(err.message || '操作失敗');
+      });
+    });
+    return controlChain.then(function () {
+      return refreshDashboard();
+    });
+  }
+
+  function loadSessionsList(selectId) {
+    return callTeacherApi('listSessions', {}).then(function (res) {
+      if (!res || !res.ok) return;
+      var list = res.data.sessions || [];
+      sessionSelect.textContent = '';
+      if (list.length === 0) {
+        var emptyOpt = document.createElement('option');
+        emptyOpt.value = '';
+        emptyOpt.textContent = '（尚無課堂，請先建立）';
+        sessionSelect.appendChild(emptyOpt);
+        currentSessionId = '';
+        currentSession = null;
+        currentState = null;
+        renderDashboard();
+        return;
+      }
+      for (var i = 0; i < list.length; i++) {
+        var s = list[i];
+        var opt = document.createElement('option');
+        opt.value = s.session_id;
+        opt.textContent = s.class_name + ' | ' + s.join_code + ' | ' + s.activity_id + ' (' + s.status + ')';
+        sessionSelect.appendChild(opt);
+      }
+      if (selectId) {
+        currentSessionId = selectId;
+      } else if (!currentSessionId || !list.some(function (x) { return x.session_id === currentSessionId; })) {
+        currentSessionId = list[0].session_id;
+      }
+      sessionSelect.value = currentSessionId;
+      return refreshDashboard();
+    });
+  }
+
+  var refreshInFlight = null;
+  var refreshQueued = false;
+
+  function refreshDashboard() {
+    if (!currentSessionId) return Promise.resolve();
+    if (refreshInFlight) {
+      refreshQueued = true;
+      return refreshInFlight;
+    }
+    var reqSessionId = currentSessionId;
+    if (!answersBySession[reqSessionId]) {
+      answersBySession[reqSessionId] = { cursor: 0, list: [], seen: Object.create(null) };
+    }
+    var bucket = answersBySession[reqSessionId];
+    refreshInFlight = callTeacherApi('getDashboard', {
+      sessionId: reqSessionId,
+      answersCursor: bucket.cursor
+    }).then(function (res) {
+      if (!res || !res.ok) {
+        showError((res && res.error && res.error.message) || '載入儀表板失敗');
+        return;
+      }
+      if (reqSessionId !== currentSessionId) {
+        return;
+      }
+      showError('');
+      currentSession = res.data.session;
+      applyStateIfNewer(res.data.state);
+      currentParticipants = res.data.participants || [];
+      var newAns = res.data.answers || [];
+      if (!bucket.seen) bucket.seen = Object.create(null);
+      for (var ai = 0; ai < newAns.length; ai++) {
+        var row = newAns[ai];
+        if (!row.event_id || !bucket.seen[row.event_id]) {
+          if (row.event_id) bucket.seen[row.event_id] = true;
+          bucket.list.push(row);
+        }
+      }
+      if (typeof res.data.cursor === 'number') {
+        bucket.cursor = res.data.cursor;
+      }
+      renderDashboard();
+    }).catch(function (err) {
+      showError(err.message || '刷新失敗');
+    }).then(function () {
+      refreshInFlight = null;
+      if (refreshQueued) {
+        refreshQueued = false;
+        return refreshDashboard();
+      }
+    });
+    return refreshInFlight;
+  }
+
+  createForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var cls = newClassInput.value.trim() || '2A';
+    var actId = newActSelect.value;
+    var act = findActivity(actId);
+    callTeacherApi('createSession', {
+      className: cls,
+      activityId: act.id,
+      activityVersion: act.version,
+      sections: act.sections.map(function (s) { return s.id; })
+    }).then(function (res) {
+      if (!res || !res.ok) {
+        showError((res && res.error && res.error.message) || '建立課堂失敗');
+        return;
+      }
+      showError('');
+      currentSessionId = res.data.session.session_id;
+      currentSession = res.data.session;
+      currentState = res.data.state;
+      currentParticipants = [];
+      answersBySession[currentSessionId] = { cursor: 0, list: [] };
+      announcementInput.value = '';
+      loadSessionsList(currentSessionId);
+    });
+  });
+
+  sessionSelect.addEventListener('change', function () {
+    currentSessionId = sessionSelect.value;
+    currentState = null;
+    cellDetailPanel.hidden = true;
+    announcementInput.value = '';
+    refreshDashboard();
+  });
+
+  pauseAllBtn.addEventListener('click', function () {
+    mutateControl('setGlobalPause', { sessionId: currentSessionId, paused: true });
+  });
+  resumeAllBtn.addEventListener('click', function () {
+    mutateControl('setGlobalPause', { sessionId: currentSessionId, paused: false });
+  });
+  sendAnnBtn.addEventListener('click', function () {
+    mutateControl('setAnnouncement', { sessionId: currentSessionId, text: announcementInput.value });
+  });
+  clearAnnBtn.addEventListener('click', function () {
+    announcementInput.value = '';
+    mutateControl('setAnnouncement', { sessionId: currentSessionId, text: '' });
+  });
+
+  endSessionBtn.addEventListener('click', function () {
+    endConfirmBar.hidden = false;
+  });
+  cancelEndBtn.addEventListener('click', function () {
+    endConfirmBar.hidden = true;
+  });
+  confirmEndBtn.addEventListener('click', function () {
+    endConfirmBar.hidden = true;
+    mutateControl('endSession', { sessionId: currentSessionId });
+  });
+
+  copyLinkBtn.addEventListener('click', function () {
+    var url = infoJoinLink.href;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () {
+        copyLinkBtn.textContent = '已複製';
+        setTimeout(function () { copyLinkBtn.textContent = '複製連結'; }, 1500);
+      });
+    }
+  });
+
+  exportCsvBtn.addEventListener('click', function () {
+    if (!lastStats || !currentSession) return;
+    var csv = global.CLTStats.buildSessionCsv(lastStats.stats, lastStats.qIds);
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'classroom-' + currentSession.class_name + '-' + currentSession.join_code + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  });
+
+  refreshBtn.addEventListener('click', refreshDashboard);
+
+  if (resetDemoBtn) {
+    resetDemoBtn.addEventListener('click', function () {
+      global.CLTMockBackend.reset().then(function () {
+        answersBySession = {};
+        currentSessionId = '';
+        currentSession = null;
+        currentState = null;
+        currentParticipants = [];
+        cellDetailPanel.hidden = true;
+        loadSessionsList();
+      });
+    });
+  }
+
+  loadSessionsList().then(function () {
+    pollTimer = setInterval(refreshDashboard, pollIntervalMs);
+  });
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+</body>
+</html>

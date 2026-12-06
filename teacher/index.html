@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>教師課堂控制 Dashboard — Classroom Live Tracker V0.1</title>
+  <link rel="stylesheet" href="../assets/common.css" />
+  <link rel="stylesheet" href="dashboard.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="card dash-header">
+      <div>
+        <h1 style="margin:0;font-size:22px;">教師課堂控制 Dashboard</h1>
+        <div id="mode-indicator" style="font-size:13px;color:var(--muted);">載入中…</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button type="button" id="refresh-btn" class="btn">手動刷新</button>
+        <button type="button" id="reset-demo-btn" class="btn btn-warn" data-demo-only="true">重設 Demo 資料</button>
+        <a href="../demo/simulator.html" class="btn" data-demo-only="true">多學生模擬器</a>
+      </div>
+    </div>
+
+    <div id="dash-error" class="notice-banner danger" hidden></div>
+
+    <div class="dash-grid-top">
+      <!-- 區域 A：課堂資訊與建立 -->
+      <section class="card" id="area-a">
+        <h2 style="margin-top:0;font-size:18px;">區域 A：課堂資訊</h2>
+
+        <form id="create-session-form" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border);">
+          <div>
+            <label for="new-class-name" style="display:block;font-size:12px;font-weight:600;">班別</label>
+            <input id="new-class-name" type="text" value="2A" style="width:90px;" required />
+          </div>
+          <div style="flex:1 1 200px;">
+            <label for="new-activity-id" style="display:block;font-size:12px;font-weight:600;">教材</label>
+            <select id="new-activity-id" style="width:100%;"></select>
+          </div>
+          <button type="submit" id="create-session-btn" class="btn btn-primary">建立新課堂</button>
+        </form>
+
+        <div style="margin-bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <label for="session-select" style="font-size:13px;font-weight:600;">切換課堂：</label>
+          <select id="session-select" style="flex:1 1 220px;"></select>
+        </div>
+
+        <dl class="info-kv" id="session-info-kv">
+          <dt>班別</dt><dd id="info-class">—</dd>
+          <dt>課堂名稱</dt><dd id="info-activity">—</dd>
+          <dt>課堂代碼</dt><dd><span id="info-join-code" class="join-code-big">—</span></dd>
+          <dt>學生加入連結</dt>
+          <dd>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <a id="info-join-link" href="#" target="_blank" rel="noopener">—</a>
+              <button type="button" id="copy-link-btn" class="btn" style="padding:4px 8px;font-size:12px;" disabled>複製連結</button>
+            </div>
+          </dd>
+          <dt>已加入人數</dt><dd id="info-joined-count">0</dd>
+          <dt>課堂狀態</dt><dd><span id="info-status" class="badge">—</span></dd>
+          <dt>最後更新</dt><dd id="info-updated-at">—</dd>
+        </dl>
+      </section>
+
+      <!-- 區域 B：課堂控制中心 -->
+      <section class="card" id="area-b">
+        <h2 style="margin-top:0;font-size:18px;">區域 B：課堂控制中心</h2>
+
+        <div class="pause-row">
+          <button type="button" id="pause-all-btn" class="btn btn-danger btn-pause-big" disabled>暫停全班作答</button>
+          <button type="button" id="resume-all-btn" class="btn btn-success btn-pause-big" disabled>恢復全班作答</button>
+        </div>
+
+        <div id="section-controls" class="section-controls"></div>
+        <div id="quick-actions" class="quick-actions"></div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+          <input id="announcement-input" type="text" maxlength="200" placeholder="輸入教師公告（最多 200 字）" style="flex:1 1 220px;" />
+          <button type="button" id="send-announcement-btn" class="btn btn-primary" disabled>發佈公告</button>
+          <button type="button" id="clear-announcement-btn" class="btn" disabled>清除公告</button>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button type="button" id="end-session-btn" class="btn btn-danger" disabled>結束課堂</button>
+          <div id="end-confirm-bar" hidden style="display:flex;gap:6px;align-items:center;background:#fee2e2;padding:6px 10px;border-radius:6px;">
+            <span style="font-size:13px;font-weight:600;color:#991b1b;">確定要結束課堂？結束後將停止所有作答：</span>
+            <button type="button" id="confirm-end-btn" class="btn btn-danger" style="padding:4px 10px;">確認結束</button>
+            <button type="button" id="cancel-end-btn" class="btn" style="padding:4px 10px;">取消</button>
+          </div>
+          <button type="button" id="export-csv-btn" class="btn" disabled>匯出 CSV 成績表</button>
+        </div>
+
+        <div class="ack-box" id="ack-box">
+          <div id="ack-summary" style="font-weight:700;">尚未選擇課堂</div>
+          <div id="ack-unconfirmed" style="color:var(--muted);margin-top:4px;"></div>
+          <div id="ack-offline" style="color:var(--warn);margin-top:4px;"></div>
+          <div style="color:var(--muted);margin-top:6px;">提醒：離線裝置無法即時收到遠端暫停指令。</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 區域 C：學生作答矩陣 -->
+    <section class="card" id="area-c">
+      <h2 style="margin-top:0;font-size:18px;">區域 C：學生作答矩陣</h2>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
+        圖例：<span class="badge badge-ok">✓ 首次正確</span>
+        <span class="badge badge-warn">重試✓ 重試後正確</span>
+        <span class="badge badge-danger">× 錯誤</span>
+        <span class="badge">未答</span>
+        <span class="badge">🔒 Section 鎖定</span>
+        （點擊儲存格可查看詳細作答紀錄）
+      </div>
+      <div class="matrix-wrap">
+        <table class="matrix" id="matrix-table">
+          <thead id="matrix-head"></thead>
+          <tbody id="matrix-body"></tbody>
+        </table>
+      </div>
+      <div id="cell-detail-panel" class="detail-panel" hidden></div>
+    </section>
+
+    <!-- 區域 D：整體表現 -->
+    <section class="card" id="area-d">
+      <h2 style="margin-top:0;font-size:18px;">區域 D：整體表現</h2>
+      <div class="stats-kpis" id="stats-kpis">
+        <div class="kpi-card"><div class="kpi-label">已加入學生</div><div class="kpi-val" id="kpi-joined">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">已作答學生</div><div class="kpi-val" id="kpi-answered">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">已完成全部題目</div><div class="kpi-val" id="kpi-completed">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">全班平均完成率</div><div class="kpi-val" id="kpi-avg-comp">0%</div></div>
+        <div class="kpi-card"><div class="kpi-label">最多人答錯題目</div><div class="kpi-val" id="kpi-most-missed">—</div></div>
+      </div>
+
+      <div class="matrix-wrap">
+        <table class="matrix" id="question-stats-table">
+          <thead>
+            <tr>
+              <th>題號</th>
+              <th>作答人數</th>
+              <th>首次答對率</th>
+              <th>最終答對率</th>
+            </tr>
+          </thead>
+          <tbody id="question-stats-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script src="../assets/config.js"></script>
+  <script src="../backend/shared/common.js" data-demo-only="true"></script>
+  <script src="../backend/shared/memory-store.js" data-demo-only="true"></script>
+  <script src="../backend/shared/student-core.js" data-demo-only="true"></script>
+  <script src="../backend/shared/teacher-core.js" data-demo-only="true"></script>
+  <script src="../demo/mock-backend.js" data-demo-only="true"></script>
+  <script src="../activities/registry.js"></script>
+  <script src="stats.js"></script>
+  <script src="dashboard.js"></script>
+</body>
+</html>

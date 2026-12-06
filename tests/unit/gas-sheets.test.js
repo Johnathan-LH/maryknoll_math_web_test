@@ -1,0 +1,179 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createGasFakes } = require('../fakes/gas-fakes.js');
+
+const ROOT = path.resolve(__dirname, '../..');
+
+function loadGasBundle(bundleDir, fakes) {
+  const ctx = vm.createContext({
+    ...fakes.globals,
+    console,
+    Date,
+    Math,
+    JSON,
+    Object,
+    Array,
+    String,
+    Number,
+    Boolean,
+    RegExp,
+    Error,
+    isFinite,
+    parseInt,
+    parseFloat
+  });
+  const files = fs.readdirSync(bundleDir).filter((f) => f.endsWith('.gs'));
+  // Load in arbitrary order to verify no top-level cross-file load order assumptions
+  for (const f of files.sort().reverse()) {
+    const code = fs.readFileSync(path.join(bundleDir, f), 'utf8');
+    vm.runInContext(code, ctx, { filename: f });
+  }
+  return ctx;
+}
+
+test('setupSheets is idempotent and preserves existing data', () => {
+  const fakes = createGasFakes();
+  fakes.props.SPREADSHEET_ID = 'fake-ss-1';
+  fakes.props.TEACHER_EMAIL = 'teacher@school.edu.hk';
+
+  const teacherCtx = loadGasBundle(path.join(ROOT, 'backend/dist/teacher-app'), fakes);
+  const res1 = teacherCtx.setupSheets();
+  assert.equal(res1.length, 5);
+  assert.ok(res1.every((r) => r.action === 'CREATED'));
+
+  // Create a session so data exists
+  const created = JSON.parse(teacherCtx.teacherApi('createSession', JSON.stringify({ className: '2A', activityId: 'MATH-POC-001' })));
+  assert.equal(created.ok, true);
+  assert.equal(fakes.sheets.get('Sessions').getLastRow(), 2);
+
+  // Run setupSheets a second time -> OK, no data cleared
+  const res2 = teacherCtx.setupSheets();
+  assert.ok(res2.every((r) => r.action === 'OK'));
+  assert.equal(fakes.sheets.get('Sessions').getLastRow(), 2);
+});
+
+test('GAS teacher and student bundles work end-to-end via SheetsStore and enforce teacher auth', () => {
+  const fakes = createGasFakes({ teacherEmail: 'teacher@school.edu.hk', activeEmail: 'teacher@school.edu.hk' });
+  fakes.props.SPREADSHEET_ID = 'fake-ss-2';
+  fakes.props.TEACHER_EMAIL = 'teacher@school.edu.hk';
+
+  const teacherCtx = loadGasBundle(path.join(ROOT, 'backend/dist/teacher-app'), fakes);
+  const studentCtx = loadGasBundle(path.join(ROOT, 'backend/dist/student-app'), fakes);
+  teacherCtx.setupSheets();
+
+  // Unauthorized active user rejected by teacherApi
+  fakes.setActiveEmail('student@school.edu.hk');
+  const forbidden = JSON.parse(teacherCtx.teacherApi('listSessions', '{}'));
+  assert.equal(forbidden.ok, false);
+  assert.equal(forbidden.error.code, 'FORBIDDEN');
+
+  // Restore teacher identity & create session
+  fakes.setActiveEmail('teacher@school.edu.hk');
+  const created = JSON.parse(teacherCtx.teacherApi('createSession', JSON.stringify({ className: '2A', activityId: 'MATH-POC-001' })));
+  assert.equal(created.ok, true);
+  const joinCode = created.data.session.join_code;
+  const sessionId = created.data.session.session_id;
+
+  // Student joins via doPost (Connected Mode A)
+  const postJoin = studentCtx.doPost({
+    postData: {
+      contents: JSON.stringify({
+        action: 'joinSession',
+        payload: { joinCode, className: '2A', studentNo: 1, activityId: 'MATH-POC-001' }
+      }),
+      length: 120
+    }
+  });
+  const joinBody = JSON.parse(postJoin.getContent());
+  assert.equal(joinBody.ok, true);
+  const token = joinBody.data.token;
+
+  // Student submits answer via Mode B studentApi
+  const syncRes = JSON.parse(studentCtx.studentApi('sync', JSON.stringify({
+    token,
+    sessionId,
+    ackStateVersion: 1,
+    answers: [{
+      eventId: 'ev_gas_fake_01',
+      sectionId: 'A',
+      questionId: 'A1',
+      answer: '-3',
+      correct: true,
+      attempt: 1,
+      durationMs: 1000,
+      clientTimestamp: '2026-12-06T14:00:00+08:00',
+      observedStateVersion: 1
+    }]
+  })));
+  assert.equal(syncRes.ok, true, JSON.stringify(syncRes));
+  assert.equal(syncRes.data.results[0].status, 'ACCEPTED');
+
+  // Teacher dashboard incremental cursor read
+  const d1 = JSON.parse(teacherCtx.teacherApi('getDashboard', JSON.stringify({ sessionId, answersCursor: 0 })));
+  assert.equal(d1.ok, true);
+  assert.equal(d1.data.answers.length, 1);
+  assert.equal(d1.data.answers[0].answer, '-3');
+  assert.equal(d1.data.cursor, 1);
+
+  const d2 = JSON.parse(teacherCtx.teacherApi('getDashboard', JSON.stringify({ sessionId, answersCursor: d1.data.cursor })));
+  assert.equal(d2.data.answers.length, 0);
+
+  // doGet ping & HtmlService fallback & non-object doPost guard
+  const ping = JSON.parse(studentCtx.doGet({ parameter: { action: 'ping' } }).getContent());
+  assert.equal(ping.ok, true);
+  const page = studentCtx.doGet({ parameter: { page: 'math-demo' } });
+  assert.equal(page.getContent(), 'FILE:MathDemo');
+  const nullPost = JSON.parse(studentCtx.doPost({ postData: { contents: 'null', length: 4 } }).getContent());
+  assert.equal(nullPost.ok, false);
+  assert.equal(nullPost.error.code, 'INVALID_REQUEST');
+
+  // Case-sensitive eventId deduplication in SheetsStore & 1E02 class support
+  const e1Created = JSON.parse(teacherCtx.teacherApi('createSession', JSON.stringify({ className: '1E', activityId: 'MATH-POC-001' })));
+  assert.equal(e1Created.ok, true, JSON.stringify(e1Created));
+  const e1Join = JSON.parse(studentCtx.studentApi('joinSession', JSON.stringify({
+    joinCode: e1Created.data.session.join_code, className: '1E', studentNo: 2, activityId: 'MATH-POC-001'
+  })));
+  assert.equal(e1Join.data.studentIdentifier, '1E02');
+  const caseSync = JSON.parse(studentCtx.studentApi('sync', JSON.stringify({
+    token: e1Join.data.token,
+    sessionId: e1Created.data.session.session_id,
+    ackStateVersion: 1,
+    answers: [{
+      eventId: 'ev_CaseTest1',
+      sectionId: 'A',
+      questionId: 'A1',
+      answer: '8',
+      correct: true,
+      attempt: 1,
+      durationMs: 500,
+      clientTimestamp: '2026-12-06T14:00:00+08:00',
+      observedStateVersion: 1
+    }]
+  })));
+  assert.equal(caseSync.data.results[0].status, 'ACCEPTED');
+  // Clear cache to bypass 1000ms rate limit and verify case-sensitive hasEvent in SheetsStore
+  fakes.clearCache();
+  const caseSync2 = JSON.parse(studentCtx.studentApi('sync', JSON.stringify({
+    token: e1Join.data.token,
+    sessionId: e1Created.data.session.session_id,
+    ackStateVersion: 1,
+    answers: [{
+      eventId: 'ev_casetest1',
+      sectionId: 'A',
+      questionId: 'A2',
+      answer: '5',
+      correct: true,
+      attempt: 1,
+      durationMs: 500,
+      clientTimestamp: '2026-12-06T14:00:00+08:00',
+      observedStateVersion: 1
+    }]
+  })));
+  assert.equal(caseSync2.ok, true);
+  assert.equal(caseSync2.data.results[0].status, 'ACCEPTED');
+});

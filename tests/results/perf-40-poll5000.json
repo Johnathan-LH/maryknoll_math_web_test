@@ -1,0 +1,34 @@
+{
+  "mode": "demo-local-simulation",
+  "studentCount": 40,
+  "pollIntervalMs": 5000,
+  "pauseControlLatencyMs": {
+    "count": 40,
+    "min": 362,
+    "avg": 2139,
+    "p95": 3409,
+    "max": 3785
+  },
+  "resumeAndUnlockLatencyMs": {
+    "count": 40,
+    "min": 2789,
+    "avg": 5026,
+    "p95": 6728,
+    "max": 7294
+  },
+  "answerSyncLatencyMs": {
+    "count": 160,
+    "min": 30,
+    "avg": 1772,
+    "p95": 2081,
+    "max": 2093
+  },
+  "recordedAnswers": 160,
+  "acceptedAnswersInDb": 160,
+  "lostAnswers": 0,
+  "duplicateEventIds": 0,
+  "failureStateNotifications": 34,
+  "pauseConfirmedRatio": "40/40",
+  "resumeConfirmedRatio": "40/40",
+  "dbAckedAtLeastUnlockRatio": "40/40"
+}

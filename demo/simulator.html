@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>多學生同步效能模擬器 — Classroom Live Tracker V0.1</title>
+  <link rel="stylesheet" href="../assets/common.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1 style="margin:0 0 6px;font-size:22px;">多學生同步效能模擬器（本機 Demo Mode）</h1>
+      <p style="margin:0;color:var(--muted);font-size:14px;">
+        使用與正式教材完全相同的 <code>Classroom.create()</code> SDK 實例模擬 1 / 10 / 30 / 40 名學生。
+        注意：此工具量度本機模擬後端效能，不代表真實 Google Apps Script 雲端配額或跨裝置延遲。
+      </p>
+    </div>
+
+    <div class="card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+      <label for="sim-count">學生人數：</label>
+      <select id="sim-count">
+        <option value="1">1 名學生</option>
+        <option value="10">10 名學生</option>
+        <option value="30">30 名學生</option>
+        <option value="40" selected>40 名學生</option>
+      </select>
+      <label for="sim-poll-ms">輪詢間隔 (ms)：</label>
+      <input id="sim-poll-ms" type="number" value="5000" min="200" max="10000" style="width:100px;" />
+      <button type="button" id="run-bench-btn" class="btn btn-primary">執行自動基準測試</button>
+      <button type="button" id="manual-join-btn" class="btn">手動加入學生</button>
+      <button type="button" id="manual-pause-btn" class="btn btn-danger" disabled>暫停全班</button>
+      <button type="button" id="manual-resume-btn" class="btn btn-success" disabled>恢復並解鎖 B</button>
+      <a href="../teacher/index.html" class="btn">前往教師 Dashboard</a>
+    </div>
+
+    <div class="card">
+      <div id="sim-status" style="font-weight:600;margin-bottom:8px;">就緒</div>
+      <pre id="results" style="background:#0f172a;color:#e2e8f0;padding:12px;border-radius:8px;overflow:auto;min-height:180px;font-size:13px;">尚未執行測試</pre>
+    </div>
+  </div>
+
+  <script src="../assets/config.js"></script>
+  <script src="../backend/shared/common.js"></script>
+  <script src="../backend/shared/memory-store.js"></script>
+  <script src="../backend/shared/student-core.js"></script>
+  <script src="../backend/shared/teacher-core.js"></script>
+  <script src="../demo/mock-backend.js"></script>
+  <script src="../sdk/classroom-tracker.js"></script>
+  <script src="../activities/registry.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      var statusEl = document.getElementById('sim-status');
+      var resultsEl = document.getElementById('results');
+      var countSel = document.getElementById('sim-count');
+      var pollInput = document.getElementById('sim-poll-ms');
+      var benchBtn = document.getElementById('run-bench-btn');
+      var joinBtn = document.getElementById('manual-join-btn');
+      var pauseBtn = document.getElementById('manual-pause-btn');
+      var resumeBtn = document.getElementById('manual-resume-btn');
+
+      var activeClients = [];
+      var activeSession = null;
+
+      function percentile(sorted, p) {
+        if (!sorted.length) return 0;
+        var idx = Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p));
+        return sorted[idx];
+      }
+
+      function summarize(arr) {
+        if (!arr.length) return { count: 0, min: 0, avg: 0, p95: 0, max: 0 };
+        var s = arr.slice().sort(function (a, b) { return a - b; });
+        var sum = s.reduce(function (acc, v) { return acc + v; }, 0);
+        return {
+          count: s.length,
+          min: Math.round(s[0]),
+          avg: Math.round(sum / s.length),
+          p95: Math.round(percentile(s, 0.95)),
+          max: Math.round(s[s.length - 1])
+        };
+      }
+
+      function waitMs(ms) {
+        return new Promise(function (resolve) { setTimeout(resolve, ms); });
+      }
+
+      async function spawnStudents(n, pollMs, session) {
+        var clients = [];
+        for (var i = 1; i <= n; i++) {
+          var sdk = Classroom.create();
+          await sdk.init({
+            activityId: 'MATH-POC-001',
+            activityVersion: '0.1.0',
+            sections: [{ id: 'A' }, { id: 'B' }, { id: 'C' }],
+            controlPollInterval: pollMs,
+            answerSyncInterval: Math.max(pollMs, pollMs * 2),
+            controlStaleMs: Math.max(15000, pollMs * 3),
+            storage: 'memory',
+            ui: false,
+            mode: 'demo'
+          });
+          await sdk.joinSession({
+            joinCode: session.join_code,
+            className: '2A',
+            studentNo: i
+          });
+          clients.push(sdk);
+        }
+        return clients;
+      }
+
+      function waitForVersion(clients, targetVersion, sentAtMs, timeoutMs) {
+        return new Promise(function (resolve) {
+          var latencies = new Array(clients.length).fill(null);
+          var doneCount = 0;
+          var finished = false;
+          var unsubs = [];
+
+          function finish() {
+            if (finished) return;
+            finished = true;
+            for (var u = 0; u < unsubs.length; u++) unsubs[u]();
+            resolve(latencies);
+          }
+
+          var timer = setTimeout(finish, timeoutMs);
+
+          clients.forEach(function (sdk, idx) {
+            var unsub = sdk.onStateChange(function (ev) {
+              if (ev.stateVersion >= targetVersion && latencies[idx] === null) {
+                latencies[idx] = Date.now() - sentAtMs;
+                doneCount += 1;
+                if (doneCount === clients.length) {
+                  clearTimeout(timer);
+                  finish();
+                }
+              }
+            });
+            unsubs.push(unsub);
+          });
+        });
+      }
+
+      async function runBenchmark() {
+        var n = parseInt(countSel.value, 10);
+        var pollMs = parseInt(pollInput.value, 10) || 5000;
+        var answerPhaseMs = Math.min(30000, Math.max(3000, pollMs * 2));
+        var waitControlMs = Math.max(8000, pollMs * 2 + 2000);
+
+        benchBtn.disabled = true;
+        statusEl.textContent = '重設資料庫並建立課堂（' + n + ' 名學生）…';
+        resultsEl.textContent = '執行中…';
+
+        await CLTMockBackend.reset();
+        var created = await CLTMockBackend.teacher('createSession', {
+          className: '2A',
+          activityId: 'MATH-POC-001',
+          sections: ['A', 'B', 'C']
+        });
+        var session = created.data.session;
+        var clients = await spawnStudents(n, pollMs, session);
+
+        var recordedEvents = [];
+        var recordedAtByEvent = {};
+        var answerLatencies = [];
+        var failureStateNotifications = 0;
+
+        clients.forEach(function (sdk) {
+          sdk.onStateChange(function (ev) {
+            if (ev.connection && (ev.connection.status === 'OFFLINE' || ev.connection.status === 'BUSY' || ev.connection.status === 'QUOTA')) {
+              failureStateNotifications += 1;
+            }
+          });
+        });
+
+        // Phase 1: students answer Section A
+        statusEl.textContent = '階段 1：學生作答 Section A（' + Math.round(answerPhaseMs / 1000) + ' 秒）…';
+        for (var i = 0; i < clients.length; i++) {
+          var qList = ['A1', 'A2', 'A3'];
+          for (var q = 0; q < qList.length; q++) {
+            var recRes = await clients[i].recordAnswer({
+              sectionId: 'A',
+              questionId: qList[q],
+              answer: qList[q] === 'A1' ? '8' : '5',
+              correct: true,
+              attempt: 1,
+              durationMs: 1200 + q * 300
+            });
+            if (recRes.ok) {
+              recordedEvents.push(recRes.eventId);
+              recordedAtByEvent[recRes.eventId] = Date.now();
+            }
+          }
+        }
+        await waitMs(answerPhaseMs);
+
+        // Phase 2: teacher pauses class & measures control latency
+        statusEl.textContent = '階段 2：教師暫停全班，量度同步延遲…';
+        var pauseSentAt = Date.now();
+        var pauseRes = await CLTMockBackend.teacher('setGlobalPause', { sessionId: session.session_id, paused: true });
+        var pauseVer = pauseRes.data.state.stateVersion;
+        var pauseLatencies = await waitForVersion(clients, pauseVer, pauseSentAt, waitControlMs);
+
+        // Phase 3: resume & unlock B
+        statusEl.textContent = '階段 3：恢復全班並解鎖 Section B…';
+        var resumeSentAt = Date.now();
+        await CLTMockBackend.teacher('setGlobalPause', { sessionId: session.session_id, paused: false });
+        var unlockRes = await CLTMockBackend.teacher('setSectionState', { sessionId: session.session_id, sections: { B: 'OPEN' } });
+        var unlockVer = unlockRes.data.state.stateVersion;
+        var resumeLatencies = await waitForVersion(clients, unlockVer, resumeSentAt, waitControlMs);
+
+        // Phase 4: students answer Section B
+        statusEl.textContent = '階段 4：學生作答 Section B…';
+        for (var j = 0; j < clients.length; j++) {
+          var bRes = await clients[j].recordAnswer({
+            sectionId: 'B',
+            questionId: 'B1',
+            answer: '4',
+            correct: true,
+            attempt: 1,
+            durationMs: 1500
+          });
+          if (bRes.ok) {
+            recordedEvents.push(bRes.eventId);
+            recordedAtByEvent[bRes.eventId] = Date.now();
+          }
+        }
+        await waitMs(Math.max(2000, pollMs + 1500));
+
+        // End session & stop clients
+        statusEl.textContent = '階段 5：結束課堂並統計資料庫結果…';
+        await CLTMockBackend.teacher('endSession', { sessionId: session.session_id });
+        for (var c = 0; c < clients.length; c++) {
+          await clients[c].sync();
+          clients[c].leave();
+        }
+
+        var db = await CLTMockBackend.dump();
+        var sessionAnswers = db.answers.filter(function (a) { return a.session_id === session.session_id; });
+        var seenEv = {};
+        var dupCount = 0;
+        for (var aIdx = 0; aIdx < sessionAnswers.length; aIdx++) {
+          var aRow = sessionAnswers[aIdx];
+          if (seenEv[aRow.event_id]) {
+            dupCount += 1;
+          } else {
+            seenEv[aRow.event_id] = true;
+          }
+          var sentMs = recordedAtByEvent[aRow.event_id];
+          var srvMs = Date.parse(aRow.server_timestamp);
+          if (sentMs && srvMs) {
+            answerLatencies.push(Math.max(0, srvMs - sentMs));
+          }
+        }
+
+        var missingCount = 0;
+        for (var rIdx = 0; rIdx < recordedEvents.length; rIdx++) {
+          if (!seenEv[recordedEvents[rIdx]]) missingCount += 1;
+        }
+
+        var validPauseLats = pauseLatencies.filter(function (v) { return v !== null; });
+        var validResumeLats = resumeLatencies.filter(function (v) { return v !== null; });
+        var participants = db.participants.filter(function (p) { return p.session_id === session.session_id; });
+        var ackedCount = participants.filter(function (p) { return Number(p.last_acknowledged_state_version) >= unlockVer; }).length;
+
+        var report = {
+          mode: 'demo-local-simulation',
+          studentCount: n,
+          pollIntervalMs: pollMs,
+          pauseControlLatencyMs: summarize(validPauseLats),
+          resumeAndUnlockLatencyMs: summarize(validResumeLats),
+          answerSyncLatencyMs: summarize(answerLatencies),
+          recordedAnswers: recordedEvents.length,
+          acceptedAnswersInDb: sessionAnswers.length,
+          lostAnswers: missingCount,
+          duplicateEventIds: dupCount,
+          failureStateNotifications: failureStateNotifications,
+          pauseConfirmedRatio: validPauseLats.length + '/' + n,
+          resumeConfirmedRatio: validResumeLats.length + '/' + n,
+          dbAckedAtLeastUnlockRatio: ackedCount + '/' + n
+        };
+
+        resultsEl.textContent = JSON.stringify(report, null, 2);
+        statusEl.textContent = '基準測試完成（' + n + ' 名學生）';
+        benchBtn.disabled = false;
+        return report;
+      }
+
+      benchBtn.addEventListener('click', function () {
+        runBenchmark();
+      });
+
+      joinBtn.addEventListener('click', async function () {
+        var n = parseInt(countSel.value, 10);
+        var pollMs = parseInt(pollInput.value, 10) || 5000;
+        for (var c = 0; c < activeClients.length; c++) activeClients[c].leave();
+        await CLTMockBackend.reset();
+        var created = await CLTMockBackend.teacher('createSession', { className: '2A', activityId: 'MATH-POC-001', sections: ['A', 'B', 'C'] });
+        activeSession = created.data.session;
+        activeClients = await spawnStudents(n, pollMs, activeSession);
+        pauseBtn.disabled = false;
+        resumeBtn.disabled = false;
+        statusEl.textContent = '已加入 ' + n + ' 名學生到課堂代碼 ' + activeSession.join_code;
+      });
+
+      pauseBtn.addEventListener('click', async function () {
+        if (!activeSession) return;
+        await CLTMockBackend.teacher('setGlobalPause', { sessionId: activeSession.session_id, paused: true });
+        statusEl.textContent = '已發送暫停指令';
+      });
+
+      resumeBtn.addEventListener('click', async function () {
+        if (!activeSession) return;
+        await CLTMockBackend.teacher('setGlobalPause', { sessionId: activeSession.session_id, paused: false });
+        await CLTMockBackend.teacher('setSectionState', { sessionId: activeSession.session_id, sections: { B: 'OPEN' } });
+        statusEl.textContent = '已恢復全班並解鎖 Section B';
+      });
+
+      window.__CLT_RUN_BENCHMARK__ = runBenchmark;
+    })();
+  </script>
+</body>
+</html>

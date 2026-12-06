@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GAS 跨網域連通性測試 — Classroom Live Tracker V0.1</title>
+  <link rel="stylesheet" href="../assets/common.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1 style="margin-top:0;font-size:22px;">Google Apps Script 跨網域連通性測試</h1>
+      <p style="color:var(--muted);font-size:14px;">
+        此工具用於驗證 GitHub Pages（或本機靜態伺服器）能否直接透過
+        <code>fetch(..., { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' } })</code>
+        與已部署的 Student Web App <code>/exec</code> 可靠通訊，而不使用 <code>no-cors</code>。
+      </p>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+        <input id="endpoint-url" type="text" placeholder="貼上 Student Web App /exec 網址" style="flex:1 1 360px;" />
+        <button type="button" id="run-test-btn" class="btn btn-primary">執行連通性測試</button>
+      </div>
+
+      <pre id="conn-output" style="background:#0f172a;color:#e2e8f0;padding:12px;border-radius:8px;min-height:180px;overflow:auto;font-size:13px;">尚未執行</pre>
+    </div>
+  </div>
+
+  <script src="../assets/config.js"></script>
+  <script>
+    (function () {
+      var urlInput = document.getElementById('endpoint-url');
+      var btn = document.getElementById('run-test-btn');
+      var out = document.getElementById('conn-output');
+
+      if (window.CLT_CONFIG && window.CLT_CONFIG.studentEndpoint) {
+        urlInput.value = window.CLT_CONFIG.studentEndpoint;
+      }
+
+      btn.addEventListener('click', async function () {
+        var endpoint = urlInput.value.trim();
+        if (!endpoint) {
+          out.textContent = '請先輸入 Student Web App /exec 網址';
+          return;
+        }
+        var log = [];
+        function add(line) {
+          log.push(line);
+          out.textContent = log.join('\n');
+        }
+
+        // 1. GET ping
+        try {
+          add('[1/3] GET ?action=ping ...');
+          var pingRes = await fetch(endpoint + (endpoint.indexOf('?') >= 0 ? '&' : '?') + 'action=ping', {
+            method: 'GET',
+            redirect: 'follow'
+          });
+          var pingJson = await pingRes.json();
+          var pass1 = pingRes.ok && pingJson && pingJson.ok === true;
+          add((pass1 ? 'PASS' : 'FAIL') + ' HTTP ' + pingRes.status + ' -> ' + JSON.stringify(pingJson));
+        } catch (e1) {
+          add('FAIL GET ping error: ' + e1.message);
+        }
+
+        // 2. POST text/plain ping
+        try {
+          add('\n[2/3] POST text/plain action=ping ...');
+          var nonce = String(Date.now());
+          var postPingRes = await fetch(endpoint, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'ping', payload: { nonce: nonce } })
+          });
+          var postPingJson = await postPingRes.json();
+          var pass2 = postPingRes.ok && postPingJson && postPingJson.ok === true;
+          add((pass2 ? 'PASS' : 'FAIL') + ' HTTP ' + postPingRes.status + ' -> ' + JSON.stringify(postPingJson));
+        } catch (e2) {
+          add('FAIL POST ping error: ' + e2.message);
+        }
+
+        // 3. POST joinSession with invalid code -> expect ok:false SESSION_NOT_FOUND
+        try {
+          add('\n[3/3] POST joinSession (bad code 000000 -> expect SESSION_NOT_FOUND) ...');
+          var joinRes = await fetch(endpoint, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'joinSession',
+              payload: { joinCode: '000000', className: '2A', studentNo: 1, activityId: 'MATH-POC-001' }
+            })
+          });
+          var joinJson = await joinRes.json();
+          var pass3 = joinRes.ok && joinJson && joinJson.ok === false && joinJson.error && joinJson.error.code === 'SESSION_NOT_FOUND';
+          add((pass3 ? 'PASS' : 'FAIL') + ' HTTP ' + joinRes.status + ' -> ' + JSON.stringify(joinJson));
+        } catch (e3) {
+          add('FAIL POST joinSession error: ' + e3.message);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

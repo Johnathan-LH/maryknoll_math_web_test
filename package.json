@@ -1,0 +1,16 @@
+{
+  "name": "classroom-live-tracker-poc",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Classroom Live Tracker V0.1 Proof of Concept",
+  "scripts": {
+    "serve": "node tools/serve.mjs",
+    "build:gas": "node tools/build-gas.mjs",
+    "test:unit": "node --test \"tests/unit/*.test.js\"",
+    "test:e2e": "npx playwright test",
+    "test": "node --test \"tests/unit/*.test.js\" && npx playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>極簡數學練習（SDK 跨教材驗證）</title>
+  <link rel="stylesheet" href="../assets/common.css" />
+  <style>
+    .top-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    .status-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .sec-tab { padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: #fff; cursor: pointer; font-weight: 600; font-size: 14px; }
+    .sec-tab.active { border-color: var(--primary); background: #eff6ff; color: var(--primary); }
+    .sec-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 14px; }
+    .sec-head h2 { margin: 0; font-size: 19px; }
+    .question-item { padding: 14px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 12px; background: #fafbfc; }
+    .question-text { font-size: 17px; font-weight: 600; margin-bottom: 10px; }
+    .question-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .question-row input { width: 180px; }
+    .question-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 13px; color: var(--muted); }
+    .q-feedback.ok { color: var(--success); font-weight: 700; }
+    .q-feedback.wrong { color: var(--danger); font-weight: 700; }
+    .join-grid { display: grid; gap: 12px; max-width: 420px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 14px; font-weight: 600; }
+    .demo-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 10px 14px; background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 8px; margin-bottom: 12px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card top-bar">
+      <div>
+        <h1 id="activity-title" style="margin:0;font-size:22px;">極簡數學練習（SDK 跨教材驗證）</h1>
+        <div id="student-badge" style="font-size:13px;color:var(--muted);margin-top:2px;">尚未加入課堂</div>
+      </div>
+      <div class="status-group">
+        <span id="sync-badge" class="badge">準備就緒</span>
+        <span id="version-badge" class="badge">控制版本 v0</span>
+      </div>
+    </div>
+
+    <div id="demo-bar" class="demo-bar" data-demo-only="true" data-clt-overlay-exempt="true">
+      <strong>本機 Demo Mode</strong>
+      <span>（與主教材共用同一套 SDK 與後端）</span>
+      <label><input type="checkbox" id="toggle-offline" /> 模擬網絡中斷</label>
+      <label><input type="checkbox" id="toggle-server-error" /> 模擬伺服器錯誤</label>
+    </div>
+
+    <div id="join-card" class="card">
+      <h2 style="margin-top:0;font-size:18px;">加入課堂</h2>
+      <form id="join-form" class="join-grid">
+        <div class="field">
+          <label for="join-code">六位數課堂代碼</label>
+          <input id="join-code" type="text" inputmode="numeric" maxlength="6" placeholder="例如 123456" required />
+        </div>
+        <div class="field">
+          <label for="class-name">班別</label>
+          <input id="class-name" type="text" value="2A" maxlength="16" required />
+        </div>
+        <div class="field">
+          <label for="student-no">學號（01–40）</label>
+          <select id="student-no"></select>
+        </div>
+        <div id="join-error" class="notice-banner danger" hidden></div>
+        <button type="submit" class="btn btn-primary" id="join-submit-btn">加入課堂</button>
+      </form>
+    </div>
+
+    <div id="work-area" hidden>
+      <div id="announcement-box" class="notice-banner info" hidden></div>
+      <div id="rejected-box" class="notice-banner danger" hidden></div>
+      <div id="auth-error-box" class="notice-banner danger" hidden>
+        <span>身份已失效，請重新加入課堂。</span>
+        <button type="button" id="rejoin-btn" class="btn btn-danger" style="margin-left:8px;">返回加入頁面</button>
+      </div>
+
+      <nav id="section-tabs" class="tabs" aria-label="教學部分"></nav>
+      <div id="sections-host"></div>
+
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div>
+          <button type="button" id="finish-btn" class="btn btn-success">完成並提交總結</button>
+          <span id="finish-result" style="margin-left:10px;font-weight:600;" hidden></span>
+        </div>
+        <button type="button" id="leave-btn" class="btn">切換學生／離開分頁</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/config.js"></script>
+  <script src="../backend/shared/common.js" data-demo-only="true"></script>
+  <script src="../backend/shared/memory-store.js" data-demo-only="true"></script>
+  <script src="../backend/shared/student-core.js" data-demo-only="true"></script>
+  <script src="../backend/shared/teacher-core.js" data-demo-only="true"></script>
+  <script src="../demo/mock-backend.js" data-demo-only="true"></script>
+  <script src="../sdk/classroom-tracker.js"></script>
+  <script src="registry.js"></script>
+  <script src="math-demo.js"></script>
+  <script>
+    CLTActivityRunner.initActivityPage('MATH-POC-002');
+  </script>
+</body>
+</html>
