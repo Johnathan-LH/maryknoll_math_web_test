@@ -17,6 +17,6 @@
   global.CLT_CONFIG = {
     mode: resolvedMode,
     studentEndpoint: 'https://script.google.com/macros/s/AKfycbyvKyuqjKMfUbGNB_hHm-7vJBHEbvJf7DeBCNuWvF-MV1c2qzB0SAwh_ZXHKO_GGeh9mg/exec',
-    studentSiteBase: ''
+    studentSiteBase: 'https://johnathan-lh.github.io/maryknoll_math_web_test'
   };
 })(typeof window !== 'undefined' ? window : globalThis);
