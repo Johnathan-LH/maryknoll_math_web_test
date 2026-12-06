@@ -3,57 +3,159 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Classroom Live Tracker V0.1 — 課堂實時追蹤系統</title>
+  <title>Math Classroom Lab — 課堂互動平台</title>
   <link rel="stylesheet" href="assets/common.css" />
   <style>
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
     .card h2 { margin-top: 0; font-size: 18px; }
+    .hero-btn { padding: 12px 18px; font-size: 16px; width: 100%; }
+    .teacher-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    details.dev-tools summary { cursor: pointer; font-weight: 600; color: var(--muted); }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="card">
-      <h1 style="margin:0 0 8px;font-size:24px;">Classroom Live Tracker V0.1（PoC）</h1>
-      <p style="margin:0;color:var(--muted);">香港中學數學及 ICT 實時課堂控制及學習追蹤系統（免費零額外營運成本架構）。</p>
+      <h1 style="margin:0 0 6px;font-size:24px;">Math Classroom Lab — 數學互動課堂</h1>
+      <p id="mode-subtitle" style="margin:0;color:var(--muted);">學生請點選教材並輸入老師提供的 6 位數課堂代碼即可開始。</p>
     </div>
 
-    <div class="notice-banner info">
-      <strong>運行模式說明：</strong>
-      本機預設為 <strong>Demo Mode</strong>（透過瀏覽器同源 <code>localStorage + navigator.locks + 輪詢</code> 模擬，僅供單機多分頁測試，不等同跨裝置真實控制）。
-      實際課堂跨裝置運作需配合部署後的 <strong>Connected Mode</strong>（Google Apps Script + 私人 Google Sheets）。
-    </div>
-
+    <!-- 學生入口（最顯眼，上方） -->
     <div class="grid">
       <div class="card">
-        <h2>教師端</h2>
-        <p>建立課堂、遠端鎖定／解鎖 Section、一鍵暫停全班、查看學生作答矩陣與匯出 CSV。</p>
-        <a class="btn btn-primary" href="teacher/index.html">開啟教師 Dashboard</a>
+        <h2>學生教材：主測試（9 題）</h2>
+        <p style="font-size:14px;color:var(--muted);">整數運算（A）、簡單代數（B）、簡單幾何（C）。</p>
+        <a class="btn btn-primary hero-btn" href="activities/math-demo.html">進入「數學互動課堂」</a>
       </div>
 
       <div class="card">
-        <h2>學生教材（主測試）</h2>
-        <p>Math Classroom Lab — 數學互動課堂（Section A 整數運算、B 簡單代數、C 簡單幾何，共 9 題）。</p>
-        <a class="btn btn-primary" href="activities/math-demo.html">開啟主測試教材</a>
-      </div>
-
-      <div class="card">
-        <h2>學生教材（第二教材）</h2>
-        <p>極簡數學練習（2 題），驗證同一份 <code>classroom-tracker.js</code> SDK 可跨不同教材重用。</p>
-        <a class="btn" href="activities/second-demo.html">開啟第二教材</a>
-      </div>
-
-      <div class="card">
-        <h2>多學生效能模擬器</h2>
-        <p>於本機模擬 1 / 10 / 30 / 40 名學生同時同步，測量控制延遲、遺失與重複紀錄。</p>
-        <a class="btn" href="demo/simulator.html">開啟模擬器</a>
+        <h2>學生教材：極簡練習（2 題）</h2>
+        <p style="font-size:14px;color:var(--muted);">快速計算練習（與主教材共用同一套追蹤後端）。</p>
+        <a class="btn hero-btn" href="activities/second-demo.html">進入「極簡數學練習」</a>
       </div>
     </div>
 
+    <!-- 教師正式入口（只儲存在教師自己電腦的 localStorage） -->
     <div class="card">
-      <h2>部署與連通性檢查</h2>
-      <p>完成 Google Apps Script 部署後，可使用連通性測試工具驗證 GitHub Pages 至 Student Web App 之跨網域通訊：</p>
-      <a class="btn" href="tests/connectivity.html">開啟 GAS 跨網域連通性測試</a>
+      <h2>教師正式課堂控制（連接 Google Sheets）</h2>
+
+      <div id="teacher-saved-box" hidden>
+        <div class="teacher-row" style="margin-bottom:8px;">
+          <a id="open-teacher-gas-btn" class="btn btn-success" href="#" target="_blank" rel="noopener" style="padding:12px 18px;font-size:16px;">開啟我的正式教師 Dashboard（Google Sheets）</a>
+          <button type="button" id="edit-teacher-url-btn" class="btn">更改／清除網址</button>
+        </div>
+        <div style="font-size:12px;color:var(--muted);">已安全儲存在此瀏覽器本機（學生不會看到此按鈕）。</div>
+      </div>
+
+      <div id="teacher-setup-box">
+        <p style="margin-top:0;font-size:14px;color:var(--muted);">
+          首次使用請貼上你的 <strong>Google Apps Script 教師專用 `/exec` 網址</strong>（只會儲存在這部電腦／iPad 的瀏覽器內，學生看不到，亦不會上傳至 GitHub）：
+        </p>
+        <div class="teacher-row">
+          <input id="teacher-url-input" type="text" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1 1 320px;" />
+          <button type="button" id="save-teacher-url-btn" class="btn btn-primary">儲存於本機瀏覽器</button>
+          <button type="button" id="clear-teacher-url-btn" class="btn" hidden>清除</button>
+        </div>
+        <div id="teacher-url-msg" class="notice-banner danger" style="margin-top:8px;" hidden></div>
+      </div>
+    </div>
+
+    <!-- 本機 Demo / 開發測試工具 -->
+    <div class="card">
+      <details id="dev-tools-details" class="dev-tools">
+        <summary>本機測試與開發工具（Demo Mode／效能模擬／連通性檢查）</summary>
+        <p style="font-size:13px;color:var(--muted);margin-top:10px;">
+          注意：下方「教師 Dashboard（Demo Mode）」僅使用瀏覽器同源儲存（<code>localStorage + navigator.locks + 輪詢</code>），<strong>不會</strong>寫入 Google Sheets，只適合本機離線測試。
+        </p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <a class="btn" href="teacher/index.html">教師 Dashboard（僅本機 Demo 模擬）</a>
+          <a class="btn" href="demo/simulator.html">多學生效能模擬器</a>
+          <a class="btn" href="tests/connectivity.html">GAS 跨網域連通性測試</a>
+        </div>
+      </details>
     </div>
   </div>
+
+  <script src="assets/config.js"></script>
+  <script>
+    (function () {
+      var STORAGE_KEY = 'clt_teacher_webapp_url';
+      var host = window.location.hostname || '';
+      var isLocal = host === '127.0.0.1' || host === 'localhost' || host === '';
+
+      var modeSubtitle = document.getElementById('mode-subtitle');
+      var devDetails = document.getElementById('dev-tools-details');
+      if (isLocal) {
+        devDetails.open = true;
+        modeSubtitle.textContent = '目前為本機伺服器環境：學生頁預設為 Demo Mode（加上 ?mode=http 可連線真實 Google Sheets）。';
+      }
+
+      var savedBox = document.getElementById('teacher-saved-box');
+      var setupBox = document.getElementById('teacher-setup-box');
+      var openBtn = document.getElementById('open-teacher-gas-btn');
+      var editBtn = document.getElementById('edit-teacher-url-btn');
+      var input = document.getElementById('teacher-url-input');
+      var saveBtn = document.getElementById('save-teacher-url-btn');
+      var clearBtn = document.getElementById('clear-teacher-url-btn');
+      var msgBox = document.getElementById('teacher-url-msg');
+
+      function isValidGasUrl(u) {
+        return typeof u === 'string' && /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(u.trim());
+      }
+
+      function renderTeacherBox() {
+        var saved = '';
+        try {
+          saved = window.localStorage.getItem(STORAGE_KEY) || '';
+        } catch (e) {
+          saved = '';
+        }
+        if (isValidGasUrl(saved)) {
+          openBtn.href = saved;
+          savedBox.hidden = false;
+          setupBox.hidden = true;
+          clearBtn.hidden = false;
+          input.value = saved;
+        } else {
+          savedBox.hidden = true;
+          setupBox.hidden = false;
+          clearBtn.hidden = true;
+        }
+      }
+
+      saveBtn.addEventListener('click', function () {
+        msgBox.hidden = true;
+        var val = input.value.trim();
+        if (!isValidGasUrl(val)) {
+          msgBox.textContent = '請輸入有效的 Google Apps Script Web App 網址（須以 https://script.google.com/macros/s/.../exec 格式）。';
+          msgBox.hidden = false;
+          return;
+        }
+        try {
+          window.localStorage.setItem(STORAGE_KEY, val);
+        } catch (e) {
+          msgBox.textContent = '無法寫入瀏覽器儲存空間。';
+          msgBox.hidden = false;
+          return;
+        }
+        renderTeacherBox();
+      });
+
+      editBtn.addEventListener('click', function () {
+        savedBox.hidden = true;
+        setupBox.hidden = false;
+      });
+
+      clearBtn.addEventListener('click', function () {
+        try {
+          window.localStorage.removeItem(STORAGE_KEY);
+        } catch (e) {}
+        input.value = '';
+        renderTeacherBox();
+      });
+
+      renderTeacherBox();
+    })();
+  </script>
 </body>
 </html>

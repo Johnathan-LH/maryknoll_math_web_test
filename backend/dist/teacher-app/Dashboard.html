@@ -960,6 +960,12 @@ if (typeof module !== 'undefined' && module.exports) {
     for (var di = 0; di < demoNodes.length; di++) {
       demoNodes[di].hidden = true;
     }
+  } else {
+    var hostName = (global.location && global.location.hostname) || '';
+    var pubWarn = document.getElementById('demo-public-warning');
+    if (pubWarn && hostName && hostName !== '127.0.0.1' && hostName !== 'localhost') {
+      pubWarn.hidden = false;
+    }
   }
 
   for (var ai = 0; ai < activities.length; ai++) {
