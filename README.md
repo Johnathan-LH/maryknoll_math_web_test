@@ -36,7 +36,8 @@ npm run serve
 ## 檔案與文件導覽
 
 - **AI Agent 開發指引**：[`AGENTS.md`](AGENTS.md)
-- **維護與擴充手冊（新增教材／除錯／遷移後端）**：[`docs/MAINTENANCE.md`](docs/MAINTENANCE.md)
+- **新增／替換 HTML 教材標準流程（SOP）**：[`docs/ADD-OR-REPLACE-ACTIVITY.md`](docs/ADD-OR-REPLACE-ACTIVITY.md)
+- **維護與擴充手冊（除錯／遷移後端）**：[`docs/MAINTENANCE.md`](docs/MAINTENANCE.md)
 - `sdk/classroom-tracker.js`：通用學生追蹤與控制 SDK
 - `activities/`：`registry.json`（單一教材來源）、自動產生的 `registry.js`、`math-demo.html`（9 題）、`second-demo.html`（2 題）
 - `teacher/`：教師單頁 Dashboard（`index.html`、`dashboard.js`、`stats.js`）

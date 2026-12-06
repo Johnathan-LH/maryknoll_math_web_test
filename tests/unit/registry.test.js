@@ -32,7 +32,9 @@ test('activities/registry.json matches schema, disk files exist, and registry.js
         assert.match(q.id, /^[A-Z][0-9]{1,2}$/);
         assert.ok(q.id.startsWith(sec.id), `Question ${q.id} must start with section ${sec.id}`);
         assert.equal(typeof q.text, 'string');
-        assert.equal(typeof q.answer, 'number');
+        const ansType = typeof q.answer;
+        assert.ok(ansType === 'number' || (ansType === 'string' && q.answer.length > 0 && q.answer.length <= 40),
+          `Question ${q.id} answer must be a number or 1..40 char string`);
       }
     }
   }

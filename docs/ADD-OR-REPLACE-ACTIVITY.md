@@ -1,0 +1,164 @@
+# 新增或替換 HTML 教學活動標準流程（SOP）
+
+本文件給 **教師本人** 與 **任何接手修改本 Repository 的 AI Agent** 使用，說明如何在**完全不改動 Google Apps Script（GAS）後端**的情況下，新增、改造或替換學生 HTML 教學活動，並確保與教師 Dashboard 及 Google Sheets 100% 兼容。
+
+---
+
+## 一、5 條必須遵守的兼容規則
+
+1. **檔案位置與共用腳本**：新教材 HTML 放於 `activities/` 資料夾內（例如 `activities/ch3-eq.html`），必須引入：
+   - `../assets/common.css`
+   - `../assets/config.js`
+   - `../sdk/classroom-tracker.js`
+   - （若支援本機 Demo Mode，一併保留帶 `data-demo-only="true"` 的 `../backend/shared/*` 與 `../demo/mock-backend.js`）
+2. **Section 命名規範**：每個 `sectionId` 必須是**單一大寫英文字母**（`"A"`、`"B"`、`"C"`…）。
+3. **題號格式規範**：每題 `questionId` 必須符合 `^[A-Z][0-9]{1,2}$`，且**首字母必須與所屬 `sectionId` 相同**（例如 Section `A` 內題目只能叫 `A1`、`A2`…`A99`）。
+4. **答案長度上限**：傳給 `Classroom.recordAnswer({ ..., answer })` 的 `answer` 轉為字串後必須為 **1 至 40 字元**（支援數字、分數 `"3/4"`、選項 `"B"`、座標 `"(2,5)"` 等）。
+5. **遵守鎖定與全班暫停狀態**：
+   - 對每個 Section 的題目容器呼叫 `Classroom.bindSection(sectionId, containerEl)`。
+   - 在 `Classroom.onStateChange(...)` 中檢查 `Classroom.canInteract(sectionId)`，為 `false` 時必須禁用所有自訂按鈕、畫布或輸入元件，且不得提供繞過暫停／鎖定遮罩的按鈕。
+
+---
+
+## 二、依情境選擇執行路徑
+
+### 路徑 A：只換題目／快速建立同版面新練習（最快，無需寫新 UI）
+
+1. 複製 [`activities/second-demo.html`](../activities/second-demo.html) 並改名（例如 `activities/ch3-eq.html`）。
+2. 修改檔案最底下呼叫的教材編號，例如改成 `'MATH-CH3-001'`：
+   ```html
+   <script>
+     CLTActivityRunner.initActivityPage('MATH-CH3-001');
+   </script>
+   ```
+3. 在 [`activities/registry.json`](../activities/registry.json) 新增（或替換）該筆教材定義（見下方 JSON 範例）。
+
+---
+
+### 路徑 B：將外部 AI 生成的獨立 HTML 互動教材改造成兼容頁面
+
+當老師貼來一份全新生成的 HTML（例如 GeoGebra 模擬、圖形拖拽、選擇題互動頁），Agent 應依以下步驟整合：
+
+1. 將檔案存進 `activities/<activity-slug>.html`。
+2. 在 `<head>` 引入 `../assets/common.css`（或在既有樣式後保留 `.clt-overlay`、`.clt-locked-placeholder`、`.hidden` 等類別），並在 `<body>` 最底引入：
+   ```html
+   <script src="../assets/config.js"></script>
+   <script src="../backend/shared/common.js" data-demo-only="true"></script>
+   <script src="../backend/shared/memory-store.js" data-demo-only="true"></script>
+   <script src="../backend/shared/student-core.js" data-demo-only="true"></script>
+   <script src="../backend/shared/teacher-core.js" data-demo-only="true"></script>
+   <script src="../demo/mock-backend.js" data-demo-only="true"></script>
+   <script src="../sdk/classroom-tracker.js"></script>
+   ```
+3. 加入學生登入卡片（包含六位數代碼輸入框支援 `?code=` 自動填入、班別預設 `2A`、學號 `01–40` 下拉選單），登入後呼叫 `Classroom.joinSession({ joinCode, className, studentNo })`。
+4. 將教材內容依教學進度劃分為 Section `A`、`B`（、`C`…），為每個內容容器呼叫：
+   ```javascript
+   Classroom.bindSection('A', document.getElementById('section-A-body'));
+   ```
+5. 初始化並監聽控制狀態：
+   ```javascript
+   await Classroom.init({
+     activityId: 'MATH-CUSTOM-001',
+     activityVersion: '0.1.0',
+     sections: [
+       { id: 'A', title: 'Section A：概念探索' },
+       { id: 'B', title: 'Section B：應用題' }
+     ]
+   });
+
+   Classroom.onStateChange(function (state) {
+     // 更新公告欄、連線狀態徽章，並依 Classroom.canInteract('A') 啟用/停用自訂互動元件
+   });
+   ```
+6. 每次學生提交或完成一題時呼叫：
+   ```javascript
+   if (Classroom.canInteract(sectionId)) {
+     await Classroom.recordAnswer({
+       sectionId: sectionId,     // 例如 'A'
+       questionId: questionId,   // 例如 'A1'
+       answer: userAnswerStr,    // 1–40 字元
+       correct: isCorrectBool,   // boolean
+       attempt: attemptCount,    // 1..99 整數
+       durationMs: elapsedMs     // Classroom.timer.stop(questionId)
+     });
+   }
+   ```
+   並於輸入變動時呼叫 `Classroom.saveDraft(questionId, value)` 保存未提交草稿。
+7. 在 [`activities/registry.json`](../activities/registry.json) 登記這份新教材，讓首頁 `index.html` 與教師 Dashboard 下拉選單自動顯示該教材與其題號矩陣。
+
+---
+
+### 路徑 C：替換或下架舊教材
+
+- **原地更新題目／介面**：保留原本 `id`（例如 `MATH-POC-001`）不變，直接修改對應 HTML 或 `registry.json` 內的題目／`title`／`version`。
+- **換成全新課題並移除舊卡片**：在 `activities/registry.json` 刪除舊教材物件、加入新教材物件即可。
+  - **歷史資料安全**：即使某個舊 `id` 從 `registry.json` 移除，先前已存在私人 Google Sheets 內的課堂紀錄與作答仍安全保留；教師 Dashboard 的 `findActivity()` 亦會自動從歷史 `Answers` 推斷題號顯示報告。
+
+---
+
+## 三、`activities/registry.json` 登記格式範例
+
+```json
+{
+  "id": "MATH-CH3-001",
+  "version": "0.1.0",
+  "title": "中二線性方程互動練習",
+  "description": "一元一次方程基礎與應用（共 4 題）",
+  "url": "activities/ch3-eq.html",
+  "gasPage": "math-demo",
+  "sections": [
+    {
+      "id": "A",
+      "title": "Section A：基礎練習",
+      "questions": [
+        { "id": "A1", "text": "1. 2x + 1 = 9，求 x。", "answer": 4 },
+        { "id": "A2", "text": "2. 3x − 5 = 10，求 x。", "answer": 5 }
+      ]
+    },
+    {
+      "id": "B",
+      "title": "Section B：進階挑戰",
+      "questions": [
+        { "id": "B1", "text": "1. 4(x − 1) = 12，求 x。", "answer": 4 },
+        { "id": "B2", "text": "2. x/2 + 3 = 7，求 x。", "answer": 8 }
+      ]
+    }
+  ]
+}
+```
+
+> 註：若活動為非數字或開放式自評題，`questions[].answer` 亦可填寫字串（例如 `"B"` 或 `"3/4"`，長度 1–40 字元）。
+
+---
+
+## 四、上線前必跑驗證與發布步驟（Completion Gate）
+
+每次新增或替換教材後，必須依序執行以下指令，確認全部通過才算完成：
+
+```powershell
+cd classroom-live-tracker-poc
+npm run build:gas
+npm run test:unit
+```
+
+1. `npm run build:gas` 會自動依 `activities/registry.json` 同步產生 `activities/registry.js` 及 `backend/dist/`。
+2. `npm run test:unit` 內含 [`tests/unit/registry.test.js`](../tests/unit/registry.test.js)，會自動驗證 `registry.json` 欄位格式、題號規則及對應 `activities/*.html` 檔案確實存在。
+3. （若有修改 SDK 或自訂互動 UI，建議加跑 `npx playwright test tests/e2e/classroom.spec.mjs` 或啟動 `npm run serve` 在瀏覽器實測加入、鎖定、暫停與提交。）
+4. 確認無誤後推送至 GitHub Pages（**無需開啟 Google Apps Script**）：
+   ```powershell
+   git add -A
+   git commit -m "Add/update activity <activityId>"
+   git push origin main
+   ```
+5. 約 1 分鐘後，學生打開 GitHub Pages 首頁即會自動出現新教材卡片；教師在已部署的 GAS Dashboard 按一下 **「手動刷新」**（或重新開啟），建立課堂下拉選單即自動出現新教材！
+
+---
+
+## 五、教師貼給 AI Agent 的快速指令範本
+
+以後有新 HTML 要放上網站或替換舊教材時，直接把新 HTML 貼給 Agent 並加上這句話即可：
+
+```text
+請先閱讀 classroom-live-tracker-poc/AGENTS.md 和 classroom-live-tracker-poc/docs/ADD-OR-REPLACE-ACTIVITY.md，
+依照裡面的標準流程將這份新的 HTML 教學活動接入 SDK、更新 activities/registry.json、執行測試驗證，並推送至 GitHub Pages。
+```

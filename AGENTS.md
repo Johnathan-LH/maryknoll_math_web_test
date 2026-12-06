@@ -4,7 +4,8 @@ Guide for AI agents working in `classroom-live-tracker-poc/`. Language: 香港�
 
 ## Context pointers
 
-- **Read [`docs/MAINTENANCE.md`](docs/MAINTENANCE.md)** when adding/replacing HTML activities, editing Dashboard/SDK/GAS logic, troubleshooting bugs, or migrating the backend (e.g. Supabase / Cloudflare).
+- **Read [`docs/ADD-OR-REPLACE-ACTIVITY.md`](docs/ADD-OR-REPLACE-ACTIVITY.md)** whenever the user asks to add, convert, or replace an HTML learning activity.
+- **Read [`docs/MAINTENANCE.md`](docs/MAINTENANCE.md)** when editing Dashboard/SDK/GAS logic, troubleshooting bugs, or migrating the backend (e.g. Supabase / Cloudflare).
 - **Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)** when modifying the API envelope, error codes, `section_states_json` schema, 10 s grace-window rules, or polling behavior.
 - **Read [`docs/SDK-INTEGRATION.md`](docs/SDK-INTEGRATION.md)** when building new student HTML activities or editing `sdk/classroom-tracker.js`.
 - **Read [`docs/SECURITY.md`](docs/SECURITY.md)** before touching token auth, `CacheService`, `TextFinder`, formula escaping, or teacher authorization.

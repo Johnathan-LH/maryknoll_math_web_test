@@ -18,7 +18,9 @@
 
 ### Recipe 1：新增或替換 HTML 教學活動（零 GAS 改動）
 
-1. 在 `activities/` 放入新 HTML（例如 `activities/ch3-linear.html`），可複製 `activities/second-demo.html` 或使用 [docs/SDK-INTEGRATION.md](SDK-INTEGRATION.md) 的標準 AI Prompt 生成。
+> 完整一步步操作及改寫外部 AI HTML 的詳細檢查清單，請直接參閱 **[`docs/ADD-OR-REPLACE-ACTIVITY.md`](ADD-OR-REPLACE-ACTIVITY.md)**。
+
+1. 在 `activities/` 放入新 HTML（例如 `activities/ch3-linear.html`），可複製 `activities/second-demo.html` 或依 [`ADD-OR-REPLACE-ACTIVITY.md`](ADD-OR-REPLACE-ACTIVITY.md) 接入 `sdk/classroom-tracker.js`。
    - **題號規則**：`questionId` 必須符合 `^[A-Z][0-9]{1,2}$` 且開頭字母與 `sectionId` 相同（例如 Section `A` 內題目為 `A1`, `A2`…；見 `backend/shared/common.js` `validateAnswerRecord`）。
 2. 在 [`activities/registry.json`](../activities/registry.json) 新增（或替換）對應物件：
    ```json
