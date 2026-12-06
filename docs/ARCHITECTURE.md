@@ -11,7 +11,7 @@
 - 學生端靜態 HTML 託管於 GitHub Pages，透過 `fetch(endpoint, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, payload }) })` 呼叫獨立部署的 Student Web App（`/exec`，Execute as: Me，Access: Anyone/anonymous）。
 - 使用 `text/plain;charset=utf-8` 簡單請求（Simple Request），避免 CORS preflight（Apps Script Web App 不回應 OPTIONS preflight），亦不使用自訂標頭或 `no-cors`。必須讀取 JSON 回應並驗證 `res.ok && body.ok === true`。
 - 健康檢查：`GET <endpoint>?action=ping`。
-- **目前狀態**：Mode A implemented, real-environment verification BLOCKED pending user deployment; Mode B implemented as fallback.
+- **目前狀態**：Mode A implemented & cross-origin browser `fetch` verified (`http://127.0.0.1:8787` → deployed Student Web App `/exec`, GET + POST `text/plain` + JSON error envelope PASS); GitHub Pages origin verification pending user GitHub Pages publish. Mode B implemented as fallback.
 
 ### Connected Mode B（備援方案：Apps Script HtmlService）
 - 若學校 Google Workspace 網域限制匿名 Web App 跨網域請求，或真實環境下瀏覽器重導向 / 跨網域出現問題，由 Student Web App `doGet?page=math-demo`（或 `second-demo`）直接提供由 `tools/build-gas.mjs` 打包的單檔 HTML。

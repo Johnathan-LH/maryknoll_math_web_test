@@ -1,10 +1,28 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const DIST = path.join(ROOT, 'backend', 'dist');
+
+function readRuntimeEndpoints() {
+  const cfgPath = path.join(ROOT, 'assets', 'config.js');
+  const code = fs.readFileSync(cfgPath, 'utf8');
+  const sandbox = {
+    window: {},
+    location: { hostname: 'example.github.io', search: '' },
+    URLSearchParams
+  };
+  sandbox.globalThis = sandbox.window;
+  vm.runInNewContext(code, sandbox);
+  const cfg = sandbox.window.CLT_CONFIG || {};
+  return {
+    studentEndpoint: cfg.studentEndpoint || '',
+    studentSiteBase: cfg.studentSiteBase || ''
+  };
+}
 
 function inlineHtml(srcRelPath, gasOverrides = {}) {
   const fullPath = path.join(ROOT, srcRelPath);
@@ -32,7 +50,7 @@ function inlineHtml(srcRelPath, gasOverrides = {}) {
       const cfg = {
         mode: 'gas',
         studentEndpoint: gasOverrides.studentEndpoint || '',
-        studentSiteBase: ''
+        studentSiteBase: gasOverrides.studentSiteBase || ''
       };
       js = `window.CLT_CONFIG = ${JSON.stringify(cfg)};\n`;
     }
@@ -49,6 +67,8 @@ function build() {
   const teacherDir = path.join(DIST, 'teacher-app');
   fs.mkdirSync(studentDir, { recursive: true });
   fs.mkdirSync(teacherDir, { recursive: true });
+
+  const endpoints = readRuntimeEndpoints();
 
   // Student app files
   fs.copyFileSync(path.join(ROOT, 'backend/shared/common.js'), path.join(studentDir, 'Common.gs'));
@@ -67,7 +87,7 @@ function build() {
   fs.copyFileSync(path.join(ROOT, 'backend/gas/teacher/Code.gs.js'), path.join(teacherDir, 'Code.gs'));
   fs.copyFileSync(path.join(ROOT, 'backend/gas/teacher/appsscript.json'), path.join(teacherDir, 'appsscript.json'));
 
-  fs.writeFileSync(path.join(teacherDir, 'Dashboard.html'), inlineHtml('teacher/index.html'), 'utf8');
+  fs.writeFileSync(path.join(teacherDir, 'Dashboard.html'), inlineHtml('teacher/index.html', endpoints), 'utf8');
 
   console.log('Built GAS bundles into backend/dist/student-app and backend/dist/teacher-app');
 }

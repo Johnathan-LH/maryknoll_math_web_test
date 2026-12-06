@@ -139,12 +139,12 @@
     if (!session) return '';
     var act = findActivity(session.activity_id);
     var cfg = global.CLT_CONFIG || {};
-    if (mode === 'gas' && cfg.studentEndpoint) {
-      return cfg.studentEndpoint + '?page=' + encodeURIComponent(act.gasPage || 'math-demo') + '&code=' + encodeURIComponent(session.join_code);
-    }
     if (cfg.studentSiteBase) {
       var base = cfg.studentSiteBase.replace(/\/+$/, '');
       return base + '/' + act.url + '?code=' + encodeURIComponent(session.join_code);
+    }
+    if (cfg.studentEndpoint) {
+      return cfg.studentEndpoint + '?page=' + encodeURIComponent(act.gasPage || 'math-demo') + '&code=' + encodeURIComponent(session.join_code);
     }
     var loc = global.location;
     var rootPath = loc.pathname.replace(/\/teacher\/.*$/, '/');

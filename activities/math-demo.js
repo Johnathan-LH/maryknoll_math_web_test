@@ -108,6 +108,13 @@
     }
 
     var mode = (global.CLT_CONFIG && global.CLT_CONFIG.mode) || 'demo';
+    if (!joinCodeInput.value && mode === 'gas' && global.google && google.script && google.script.url && typeof google.script.url.getLocation === 'function') {
+      google.script.url.getLocation(function (loc) {
+        if (loc && loc.parameter && loc.parameter.code) {
+          joinCodeInput.value = String(loc.parameter.code).trim();
+        }
+      });
+    }
     if (demoBar && mode !== 'demo') {
       demoBar.hidden = true;
     }

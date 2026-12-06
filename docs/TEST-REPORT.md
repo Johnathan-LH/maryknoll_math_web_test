@@ -70,14 +70,16 @@
 | Formula Injection 防護（Sheets 與 CSV，含前導空白／換行／惡意時間戳） | **PASS** | `backend-core.test.js`；`stats.test.js` |
 | GAS 教師授權檢查、`setupSheets` 冪等性與 `TextFinder` 區分大小寫 | **PASS** | `tests/unit/gas-sheets.test.js`（Fake GAS 模擬環境） |
 
-### 5. 真實雲端與跨裝置項目（待教師批准後執行）
+### 5. 真實雲端與跨裝置項目（實測更新）
 
-| 測試項目 | 狀態 | 阻塞原因 |
+| 測試項目 | 狀態 | 備註／證據 |
 |---|---|---|
-| Google Sheets 真實初始化及讀寫驗證 | **BLOCKED** | 須待教師登入 Google 帳戶並建立私人試算表 |
-| Connected Mode A（GitHub Pages → GAS Web App CORS / 重導向實測） | **BLOCKED** | 須待教師部署 GAS 專案並啟用 GitHub Pages，再以 `tests/connectivity.html` 驗證 |
-| Connected Mode B（GAS HtmlService `google.script.run` 實測） | **BLOCKED** | 須待教師部署 Student / Teacher Web App |
-| 真實跨實體裝置驗收（至少 2 部獨立瀏覽器／實體裝置按 §25 操作） | **BLOCKED** | 須待部署完成後進行 |
+| Google Sheets 真實初始化及建立課堂（`setupSheets` + `createSession`） | **PASS（教師實測）** | 教師於真實 Teacher Web App 成功建立課堂代碼 `999142`（截圖確認寫入 Google Sheets） |
+| Student Web App 匿名健康檢查（`GET ?action=ping`） | **PASS（教師實測）** | 回傳 `{"ok":true,"data":{"service":"clt-student","hint":"Use POST or ?page=math-demo"}}` |
+| Connected Mode A 跨網域瀏覽器 `fetch`（`http://127.0.0.1:8787` → GAS `/exec`） | **PASS** | Chrome 實測 GET ping、POST `text/plain` ping 及 `joinSession` (`000000` → `SESSION_NOT_FOUND`) 均回傳 HTTP 200 有效 JSON；證據 `tests/results/connectivity-live.txt`、`tests/results/screenshots/connectivity-live.png` |
+| GitHub Pages 正式網域連通性（`https://*.github.io` → GAS `/exec`） | **BLOCKED** | 待教師提供 GitHub Pages 網址／推送啟用後測試 |
+| Connected Mode B（GAS HtmlService `google.script.run` 實測） | **NOT RUN** | 已部署提供 `?page=math-demo`，待跨裝置驗收時實測 |
+| 真實跨實體裝置驗收（至少 2 部獨立瀏覽器／實體裝置按 §25 操作） | **NOT RUN** | 待教師以手機／第二部裝置按 §25 流程操作驗收 |
 | 真實 Google Apps Script 併發壓力測試（10 / 30 / 40 學生實測） | **BLOCKED** | 依規定需另行取得教師批准方可執行 |
 
 ---
