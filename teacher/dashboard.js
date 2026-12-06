@@ -35,21 +35,39 @@
     return global.CLTMockBackend.teacher(action, payload || {});
   }
 
-  var activities = global.CLT_ACTIVITIES || [];
+  var activities = (global.CLT_ACTIVITIES || []).slice();
   function findActivity(activityId) {
     for (var i = 0; i < activities.length; i++) {
       if (activities[i].id === activityId) return activities[i];
     }
-    return activities[0];
+    return {
+      id: activityId || 'UNKNOWN',
+      version: '0.1.0',
+      title: activityId || '未命名教材',
+      url: 'activities/math-demo.html',
+      gasPage: 'math-demo',
+      sections: []
+    };
   }
 
-  function getQuestionIdsForActivity(activity) {
+  function getQuestionIdsForActivity(activity, answers) {
     var ids = [];
-    for (var i = 0; i < activity.sections.length; i++) {
+    for (var i = 0; i < (activity.sections || []).length; i++) {
       var qs = activity.sections[i].questions || [];
       for (var j = 0; j < qs.length; j++) {
         ids.push(qs[j].id);
       }
+    }
+    if (ids.length === 0 && Array.isArray(answers) && answers.length > 0) {
+      var seen = Object.create(null);
+      for (var k = 0; k < answers.length; k++) {
+        var qid = answers[k].question_id;
+        if (qid && !seen[qid]) {
+          seen[qid] = true;
+          ids.push(qid);
+        }
+      }
+      ids.sort();
     }
     return ids;
   }
@@ -125,12 +143,50 @@
     }
   }
 
-  for (var ai = 0; ai < activities.length; ai++) {
-    var opt = document.createElement('option');
-    opt.value = activities[ai].id;
-    opt.textContent = activities[ai].title + ' (' + activities[ai].id + ')';
-    newActSelect.appendChild(opt);
+  function populateActivitySelect() {
+    var prev = newActSelect.value;
+    newActSelect.textContent = '';
+    for (var ai = 0; ai < activities.length; ai++) {
+      var opt = document.createElement('option');
+      opt.value = activities[ai].id;
+      opt.textContent = activities[ai].title + ' (' + activities[ai].id + ')';
+      newActSelect.appendChild(opt);
+    }
+    if (prev && activities.some(function (a) { return a.id === prev; })) {
+      newActSelect.value = prev;
+    }
   }
+
+  function loadActivityRegistry() {
+    if (typeof fetch !== 'function') return Promise.resolve();
+    var cfg = global.CLT_CONFIG || {};
+    var url = '';
+    if (mode === 'gas') {
+      if (!cfg.studentSiteBase) return Promise.resolve();
+      url = cfg.studentSiteBase.replace(/\/+$/, '') + '/activities/registry.json?t=' + Date.now();
+    } else {
+      url = '../activities/registry.json?t=' + Date.now();
+    }
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 4000) : null;
+    return fetch(url, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (list) {
+        if (Array.isArray(list) && list.length > 0 && list[0] && list[0].id) {
+          activities = list;
+          populateActivitySelect();
+          if (currentSession && currentState) renderDashboard();
+        }
+      })
+      .catch(function () {
+        // Keep embedded window.CLT_ACTIVITIES fallback silently
+      })
+      .then(function () {
+        if (timer) clearTimeout(timer);
+      });
+  }
+
+  populateActivitySelect();
 
   function showError(msg) {
     if (!msg) {
@@ -271,7 +327,8 @@
     }
 
     var act = findActivity(currentSession.activity_id);
-    var qIds = getQuestionIdsForActivity(act);
+    var ansBucket = answersBySession[currentSessionId] || { cursor: 0, list: [] };
+    var qIds = getQuestionIdsForActivity(act, ansBucket.list);
     var isEnded = currentSession.status === 'ENDED' || currentState.sessionStatus === 'ENDED';
     var joinUrl = buildJoinUrl(currentSession);
 
@@ -316,8 +373,7 @@
       quickActionBtns[qbi].disabled = isEnded;
     }
 
-    // Compute stats
-    var ansBucket = answersBySession[currentSessionId] || { cursor: 0, list: [] };
+    // Compute stats (ansBucket loaded above for dynamic question ID inference)
     var stats = global.CLTStats.computeDashboardStats({
       participants: currentParticipants,
       answers: ansBucket.list,
@@ -672,7 +728,9 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   });
 
-  refreshBtn.addEventListener('click', refreshDashboard);
+  refreshBtn.addEventListener('click', function () {
+    loadActivityRegistry().then(refreshDashboard);
+  });
 
   if (resetDemoBtn) {
     resetDemoBtn.addEventListener('click', function () {
@@ -688,7 +746,9 @@
     });
   }
 
-  loadSessionsList().then(function () {
+  loadActivityRegistry().then(function () {
+    return loadSessionsList();
+  }).then(function () {
     pollTimer = setInterval(refreshDashboard, pollIntervalMs);
   });
 })(typeof window !== 'undefined' ? window : globalThis);

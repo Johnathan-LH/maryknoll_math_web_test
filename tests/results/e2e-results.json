@@ -4,9 +4,7 @@
       "C:\\Program Files\\nodejs\\node.exe",
       "C:\\Users\\User\\Documents\\Antigravity\\2627mathwebtest\\classroom-live-tracker-poc\\node_modules\\@playwright\\test\\cli.js",
       "test",
-      "tests/e2e/classroom.spec.mjs",
-      "-g",
-      "1\\. Basic flow"
+      "tests/e2e/classroom.spec.mjs"
     ],
     "configFile": "C:\\Users\\User\\Documents\\Antigravity\\2627mathwebtest\\classroom-live-tracker-poc\\playwright.config.mjs",
     "rootDir": "C:/Users/User/Documents/Antigravity/2627mathwebtest/classroom-live-tracker-poc/tests/e2e",
@@ -128,12 +126,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 5210,
+                      "duration": 4995,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-06T07:34:39.664Z",
+                      "startTime": "2026-12-06T07:56:37.876Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -145,6 +143,210 @@
               "file": "classroom.spec.mjs",
               "line": 44,
               "column": 3
+            },
+            {
+              "title": "2. Section lock, unlock, relock preserves history, and reload cannot bypass lock",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 9831,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-06T07:56:43.330Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "ad73d146d5e0fb960b52-b8b19a7f63384306cb6c",
+              "file": "classroom.spec.mjs",
+              "line": 91,
+              "column": 3
+            },
+            {
+              "title": "3. Global pause overlay across tabs, draft preserved, ack 3/3, resume keeps C locked, announcement",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 14638,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-06T07:56:53.178Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "ad73d146d5e0fb960b52-133ea167c3c71c7c2af0",
+              "file": "classroom.spec.mjs",
+              "line": 129,
+              "column": 3
+            },
+            {
+              "title": "4. Rapid 10 toggles converge monotonically; duplicate student join rejected",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 14613,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-06T07:57:07.829Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "ad73d146d5e0fb960b52-1ce706b422b4c4d9d06c",
+              "file": "classroom.spec.mjs",
+              "line": 169,
+              "column": 3
+            },
+            {
+              "title": "5. Offline stale overlay after 15s, pending kept, reconnect syncs without duplicate, server error toggle",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 21049,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-06T07:57:22.460Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "ad73d146d5e0fb960b52-c789b908b119f8d154f7",
+              "file": "classroom.spec.mjs",
+              "line": 200,
+              "column": 3
+            },
+            {
+              "title": "6. Security checks via mock student API & end session + CSV export + second demo",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 11972,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-06T07:57:43.527Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "ad73d146d5e0fb960b52-2564462f1e250931de57",
+              "file": "classroom.spec.mjs",
+              "line": 228,
+              "column": 3
+            },
+            {
+              "title": "7. Full §25 acceptance walkthrough end-to-end",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 35995,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-06T07:57:55.512Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "ad73d146d5e0fb960b52-974fa2a67d7c8af6ba14",
+              "file": "classroom.spec.mjs",
+              "line": 318,
+              "column": 3
             }
           ]
         }
@@ -153,9 +355,9 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-06T07:34:39.084Z",
-    "duration": 6473.898,
-    "expected": 1,
+    "startTime": "2026-12-06T07:56:37.277Z",
+    "duration": 114435.214,
+    "expected": 7,
     "skipped": 0,
     "unexpected": 0,
     "flaky": 0

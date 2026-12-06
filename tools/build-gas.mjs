@@ -62,7 +62,20 @@ function inlineHtml(srcRelPath, gasOverrides = {}) {
   return html;
 }
 
+function syncRegistryJs() {
+  const jsonPath = path.join(ROOT, 'activities', 'registry.json');
+  const jsPath = path.join(ROOT, 'activities', 'registry.js');
+  const raw = fs.readFileSync(jsonPath, 'utf8');
+  const data = JSON.parse(raw);
+  const out = `/* Classroom Live Tracker V0.1 — Activity Registry (auto-generated from activities/registry.json by tools/build-gas.mjs) */\n` +
+    `var CLT_ACTIVITIES = ${JSON.stringify(data, null, 2)};\n\n` +
+    `if (typeof window !== 'undefined') {\n  window.CLT_ACTIVITIES = CLT_ACTIVITIES;\n}\n` +
+    `if (typeof module !== 'undefined' && module.exports) {\n  module.exports = CLT_ACTIVITIES;\n}\n`;
+  fs.writeFileSync(jsPath, out, 'utf8');
+}
+
 function build() {
+  syncRegistryJs();
   const studentDir = path.join(DIST, 'student-app');
   const teacherDir = path.join(DIST, 'teacher-app');
   fs.mkdirSync(studentDir, { recursive: true });

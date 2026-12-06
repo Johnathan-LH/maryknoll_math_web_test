@@ -33,22 +33,24 @@ npm run serve
 
 ---
 
-## 檔案結構
+## 檔案與文件導覽
 
+- **AI Agent 開發指引**：[`AGENTS.md`](AGENTS.md)
+- **維護與擴充手冊（新增教材／除錯／遷移後端）**：[`docs/MAINTENANCE.md`](docs/MAINTENANCE.md)
 - `sdk/classroom-tracker.js`：通用學生追蹤與控制 SDK
-- `activities/`：`registry.js` 教材清單、`math-demo.html`（9 題）、`second-demo.html`（2 題）
+- `activities/`：`registry.json`（單一教材來源）、自動產生的 `registry.js`、`math-demo.html`（9 題）、`second-demo.html`（2 題）
 - `teacher/`：教師單頁 Dashboard（`index.html`、`dashboard.js`、`stats.js`）
 - `backend/shared/`：Node／瀏覽器／GAS 共用核心邏輯（`common.js`、`student-core.js`、`teacher-core.js`、`memory-store.js`）
-- `backend/gas/` & `backend/dist/`：Google Apps Script 雙專案原始碼與可直接貼上部署的打包檔案
+- `backend/gas/` & `backend/dist/`：Google Apps Script 雙專案原始碼與打包產物
 - `demo/`：`mock-backend.js` 本機模擬後端、`simulator.html` 多學生負載模擬器
-- `docs/`：`ARCHITECTURE.md`、`DEPLOYMENT.md`、`SDK-INTEGRATION.md`、`SECURITY.md`、`TEST-REPORT.md`
+- `docs/`：`ARCHITECTURE.md`、`DEPLOYMENT.md`、`SDK-INTEGRATION.md`、`MAINTENANCE.md`、`SECURITY.md`、`TEST-REPORT.md`
 
 ---
 
-## 已知限制與未完成項目（誠實揭露）
+## 已知限制與驗證狀態（誠實揭露）
 
 1. **Google Apps Script 配額與並行限制**：GAS 為免費託管環境，具有官方每日服務呼叫配額、執行時間及同時執行數限制，並非無限制服務；本系統已透過合併輪詢與作答同步、3 秒控制狀態快取、隨機延遲、Exponential Backoff 及降級錯誤提示減輕負載，但仍受 GAS 平台配額約束。
 2. **控制延遲屬目標值而非保證**：在 HTTP Polling 架構下，5 至 10 秒的教師控制延遲為正常網路環境之設計目標，非毫秒級即時或服務保證。
 3. **離線裝置限制**：完全斷線之裝置無法即時接收遠端暫停指令；SDK 於超過 15 秒未獲新鮮控制狀態後會在本機暫停新作答，教師 Dashboard 亦會標示未確認及可能離線學生。
-4. **Demo Mode 與跨裝置驗證之區別**：目前所有 PASS 測試皆於本機 Demo Mode 與 Fake GAS 環境完成；Connected Mode A（GitHub Pages → GAS 跨網域 CORS/重導向）、Connected Mode B、真實跨實體裝置驗收及真實 GAS 壓力測試目前均為 **BLOCKED（待教師授權雲端建立與部署）**。
+4. **實測進度**：本機 Demo Mode 全套 9 項單元測試及 12 項 Playwright E2E／40 人模擬基準測試已全部通過；真實 Google Apps Script + Google Sheets + GitHub Pages（Connected Mode A）已完成跨網域連通性測試與單學生實機暫停／作答驗證，詳見 [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md)。真實 30–40 人併發 GAS 壓力測試須於真實課堂或經教師批准後執行。
 5. **靜態教材限制**：公開於 GitHub Pages 的 HTML/JS 題目內容可被開發者工具檢視，鎖定功能用於課堂節奏管理而非防作弊監考。

@@ -53,16 +53,15 @@
     return reason || '伺服器拒絕';
   }
 
-  function initActivityPage(activityId) {
-    var activities = global.CLT_ACTIVITIES || [];
-    var activity = null;
-    for (var i = 0; i < activities.length; i++) {
-      if (activities[i].id === activityId) {
-        activity = activities[i];
-        break;
-      }
+  function findActivityInList(list, activityId) {
+    for (var i = 0; i < (list || []).length; i++) {
+      if (list[i].id === activityId) return list[i];
     }
-    if (!activity) return;
+    return null;
+  }
+
+  function initActivityPage(activityId) {
+    var activity = findActivityInList(global.CLT_ACTIVITIES, activityId);
 
     var titleEl = document.getElementById('activity-title');
     var joinCard = document.getElementById('join-card');
@@ -88,10 +87,12 @@
     var offlineToggle = document.getElementById('toggle-offline');
     var serverErrToggle = document.getElementById('toggle-server-error');
 
-    titleEl.textContent = activity.title;
-    document.title = activity.title;
+    if (activity) {
+      titleEl.textContent = activity.title;
+      document.title = activity.title;
+    }
 
-    // Populate student numbers 01..40
+    // Populate student numbers 01..40 synchronously
     for (var n = 1; n <= 40; n++) {
       var opt = document.createElement('option');
       var pad = n < 10 ? '0' + n : String(n);
@@ -100,7 +101,7 @@
       noSelect.appendChild(opt);
     }
 
-    // Prefill ?code=
+    // Prefill ?code= synchronously
     var urlParams = new URLSearchParams(global.location.search || '');
     var preCode = urlParams.get('code');
     if (preCode) {
@@ -119,12 +120,13 @@
       demoBar.hidden = true;
     }
 
-    var activeSectionId = activity.sections[0] ? activity.sections[0].id : 'A';
+    var activeSectionId = 'A';
     var qDom = {}; // { [qid]: { input, btn, feedback, attemptsEl, secId, expected } }
     var tabDom = {}; // { [secId]: { btn, badge, panel } }
     var secProgressDom = {}; // { [secId]: el }
 
     function selectSection(secId, updateHash) {
+      if (!activity) return;
       activeSectionId = secId;
       for (var k = 0; k < activity.sections.length; k++) {
         var s = activity.sections[k];
@@ -145,6 +147,7 @@
     }
 
     function readHashSection() {
+      if (!activity) return null;
       var h = (global.location.hash || '').replace(/^#/, '');
       if (h.indexOf('section-') === 0) {
         var id = h.slice(8);
@@ -155,145 +158,156 @@
       return null;
     }
 
-    // Build section tabs & question cards
-    for (var si = 0; si < activity.sections.length; si++) {
-      (function (sec) {
-        var tabBtn = document.createElement('button');
-        tabBtn.type = 'button';
-        tabBtn.className = 'sec-tab';
-        tabBtn.dataset.sectionId = sec.id;
+    function buildSectionsDom() {
+      tabsNav.textContent = '';
+      sectionsHost.textContent = '';
+      qDom = {};
+      tabDom = {};
+      secProgressDom = {};
+      if (!activity) return;
+      titleEl.textContent = activity.title;
+      document.title = activity.title;
+      activeSectionId = activity.sections[0] ? activity.sections[0].id : 'A';
 
-        var tabTitle = document.createElement('span');
-        tabTitle.textContent = sec.title + ' ';
-        var tabBadge = document.createElement('span');
-        tabBadge.className = 'badge';
-        tabBadge.textContent = '鎖定';
-        tabBtn.appendChild(tabTitle);
-        tabBtn.appendChild(tabBadge);
-        tabBtn.addEventListener('click', function () {
-          selectSection(sec.id, true);
-        });
-        tabsNav.appendChild(tabBtn);
+      for (var si = 0; si < activity.sections.length; si++) {
+        (function (sec) {
+          var tabBtn = document.createElement('button');
+          tabBtn.type = 'button';
+          tabBtn.className = 'sec-tab';
+          tabBtn.dataset.sectionId = sec.id;
 
-        var panel = document.createElement('section');
-        panel.className = 'card section-panel';
-        panel.id = 'panel-' + sec.id;
+          var tabTitle = document.createElement('span');
+          tabTitle.textContent = sec.title + ' ';
+          var tabBadge = document.createElement('span');
+          tabBadge.className = 'badge';
+          tabBadge.textContent = '鎖定';
+          tabBtn.appendChild(tabTitle);
+          tabBtn.appendChild(tabBadge);
+          tabBtn.addEventListener('click', function () {
+            selectSection(sec.id, true);
+          });
+          tabsNav.appendChild(tabBtn);
 
-        var head = document.createElement('div');
-        head.className = 'sec-head';
-        var h2 = document.createElement('h2');
-        h2.textContent = sec.title;
-        var progEl = document.createElement('span');
-        progEl.className = 'badge';
-        progEl.textContent = '完成：0 / ' + sec.questions.length;
-        head.appendChild(h2);
-        head.appendChild(progEl);
-        panel.appendChild(head);
-        secProgressDom[sec.id] = progEl;
+          var panel = document.createElement('section');
+          panel.className = 'card section-panel';
+          panel.id = 'panel-' + sec.id;
 
-        var bindWrap = document.createElement('div');
-        bindWrap.id = 'section-body-' + sec.id;
-        panel.appendChild(bindWrap);
+          var head = document.createElement('div');
+          head.className = 'sec-head';
+          var h2 = document.createElement('h2');
+          h2.textContent = sec.title;
+          var progEl = document.createElement('span');
+          progEl.className = 'badge';
+          progEl.textContent = '完成：0 / ' + sec.questions.length;
+          head.appendChild(h2);
+          head.appendChild(progEl);
+          panel.appendChild(head);
+          secProgressDom[sec.id] = progEl;
 
-        for (var qi = 0; qi < sec.questions.length; qi++) {
-          (function (q) {
-            var qCard = document.createElement('div');
-            qCard.className = 'question-item';
-            qCard.id = 'q-' + q.id;
+          var bindWrap = document.createElement('div');
+          bindWrap.id = 'section-body-' + sec.id;
+          panel.appendChild(bindWrap);
 
-            var qText = document.createElement('div');
-            qText.className = 'question-text';
-            qText.textContent = q.text;
-            qCard.appendChild(qText);
+          for (var qi = 0; qi < sec.questions.length; qi++) {
+            (function (q) {
+              var qCard = document.createElement('div');
+              qCard.className = 'question-item';
+              qCard.id = 'q-' + q.id;
 
-            var row = document.createElement('div');
-            row.className = 'question-row';
+              var qText = document.createElement('div');
+              qText.className = 'question-text';
+              qText.textContent = q.text;
+              qCard.appendChild(qText);
 
-            var input = document.createElement('input');
-            input.type = 'text';
-            input.inputMode = 'decimal';
-            input.placeholder = '輸入數字答案';
-            input.setAttribute('aria-label', q.text);
-            input.id = 'input-' + q.id;
+              var row = document.createElement('div');
+              row.className = 'question-row';
 
-            var submitBtn = document.createElement('button');
-            submitBtn.type = 'button';
-            submitBtn.className = 'btn btn-primary';
-            submitBtn.textContent = '提交';
-            submitBtn.id = 'submit-' + q.id;
+              var input = document.createElement('input');
+              input.type = 'text';
+              input.inputMode = 'decimal';
+              input.placeholder = '輸入數字答案';
+              input.setAttribute('aria-label', q.text);
+              input.id = 'input-' + q.id;
 
-            row.appendChild(input);
-            row.appendChild(submitBtn);
-            qCard.appendChild(row);
+              var submitBtn = document.createElement('button');
+              submitBtn.type = 'button';
+              submitBtn.className = 'btn btn-primary';
+              submitBtn.textContent = '提交';
+              submitBtn.id = 'submit-' + q.id;
 
-            var metaRow = document.createElement('div');
-            metaRow.className = 'question-meta';
-            var fb = document.createElement('span');
-            fb.className = 'q-feedback';
-            fb.id = 'feedback-' + q.id;
-            var att = document.createElement('span');
-            att.className = 'q-attempts';
-            att.textContent = '嘗試次數：0';
-            metaRow.appendChild(fb);
-            metaRow.appendChild(att);
-            qCard.appendChild(metaRow);
+              row.appendChild(input);
+              row.appendChild(submitBtn);
+              qCard.appendChild(row);
 
-            input.addEventListener('input', function () {
-              global.Classroom.saveDraft(q.id, input.value);
-            });
-            input.addEventListener('keydown', function (e) {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                submitBtn.click();
-              }
-            });
+              var metaRow = document.createElement('div');
+              metaRow.className = 'question-meta';
+              var fb = document.createElement('span');
+              fb.className = 'q-feedback';
+              fb.id = 'feedback-' + q.id;
+              var att = document.createElement('span');
+              att.className = 'q-attempts';
+              att.textContent = '嘗試次數：0';
+              metaRow.appendChild(fb);
+              metaRow.appendChild(att);
+              qCard.appendChild(metaRow);
 
-            submitBtn.addEventListener('click', function () {
-              if (!global.Classroom.canInteract(sec.id)) return;
-              var raw = input.value;
-              if (!normalizeNumericInput(raw)) {
-                fb.textContent = '請輸入有效數字答案';
-                fb.className = 'q-feedback wrong';
-                return;
-              }
-              var correct = isNumericAnswerCorrect(raw, q.answer);
-              var progNow = global.Classroom.getProgress().progress[q.id];
-              var attemptNo = (progNow && progNow.attemptCount ? progNow.attemptCount : 0) + 1;
-              var durationMs = global.Classroom.timer.stop(q.id);
-              if (!correct) {
-                global.Classroom.timer.start(q.id);
-              }
-              global.Classroom.recordAnswer({
-                sectionId: sec.id,
-                questionId: q.id,
-                answer: normalizeNumericInput(raw),
-                correct: correct,
-                attempt: attemptNo,
-                durationMs: durationMs
-              }).then(function (res) {
-                if (!res.ok) {
-                  fb.textContent = '未能提交（' + translateRejectReason(res.reason) + '）';
-                  fb.className = 'q-feedback wrong';
+              input.addEventListener('input', function () {
+                global.Classroom.saveDraft(q.id, input.value);
+              });
+              input.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  submitBtn.click();
                 }
               });
-            });
 
-            bindWrap.appendChild(qCard);
-            qDom[q.id] = {
-              input: input,
-              btn: submitBtn,
-              feedback: fb,
-              attemptsEl: att,
-              secId: sec.id,
-              expected: q.answer
-            };
-          })(sec.questions[qi]);
-        }
+              submitBtn.addEventListener('click', function () {
+                if (!global.Classroom.canInteract(sec.id)) return;
+                var raw = input.value;
+                if (!normalizeNumericInput(raw)) {
+                  fb.textContent = '請輸入有效數字答案';
+                  fb.className = 'q-feedback wrong';
+                  return;
+                }
+                var correct = isNumericAnswerCorrect(raw, q.answer);
+                var progNow = global.Classroom.getProgress().progress[q.id];
+                var attemptNo = (progNow && progNow.attemptCount ? progNow.attemptCount : 0) + 1;
+                var durationMs = global.Classroom.timer.stop(q.id);
+                if (!correct) {
+                  global.Classroom.timer.start(q.id);
+                }
+                global.Classroom.recordAnswer({
+                  sectionId: sec.id,
+                  questionId: q.id,
+                  answer: normalizeNumericInput(raw),
+                  correct: correct,
+                  attempt: attemptNo,
+                  durationMs: durationMs
+                }).then(function (res) {
+                  if (!res.ok) {
+                    fb.textContent = '未能提交（' + translateRejectReason(res.reason) + '）';
+                    fb.className = 'q-feedback wrong';
+                  }
+                });
+              });
 
-        sectionsHost.appendChild(panel);
-        global.Classroom.bindSection(sec.id, bindWrap);
-        tabDom[sec.id] = { btn: tabBtn, badge: tabBadge, panel: panel };
-      })(activity.sections[si]);
+              bindWrap.appendChild(qCard);
+              qDom[q.id] = {
+                input: input,
+                btn: submitBtn,
+                feedback: fb,
+                attemptsEl: att,
+                secId: sec.id,
+                expected: q.answer
+              };
+            })(sec.questions[qi]);
+          }
+
+          sectionsHost.appendChild(panel);
+          global.Classroom.bindSection(sec.id, bindWrap);
+          tabDom[sec.id] = { btn: tabBtn, badge: tabBadge, panel: panel };
+        })(activity.sections[si]);
+      }
     }
 
     function renderUI(ev) {
@@ -403,13 +417,15 @@
       var code = joinCodeInput.value.trim();
       var cls = classInput.value.trim();
       var no = noSelect.value;
-      global.Classroom.joinSession({
-        joinCode: code,
-        className: cls,
-        studentNo: no
+      readyPromise.then(function () {
+        return global.Classroom.joinSession({
+          joinCode: code,
+          className: cls,
+          studentNo: no
+        });
       })
         .then(function () {
-          var hashSec = readHashSection() || activity.sections[0].id;
+          var hashSec = readHashSection() || (activity && activity.sections[0].id) || 'A';
           selectSection(hashSec, false);
         })
         .catch(function (err) {
@@ -458,16 +474,31 @@
     });
 
     global.Classroom.onStateChange(renderUI);
-    global.Classroom.init({
-      activityId: activity.id,
-      activityVersion: activity.version,
-      sections: activity.sections.map(function (s) { return { id: s.id, title: s.title }; }),
-      controlPollInterval: 5000,
-      answerSyncInterval: 10000
-    }).then(function (ev) {
-      var initialSec = readHashSection() || activity.sections[0].id;
-      selectSection(initialSec, false);
-      renderUI(ev);
+
+    var fetchReg = (mode !== 'gas' && typeof fetch === 'function')
+      ? fetch('../activities/registry.json?t=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (list) {
+            var found = findActivityInList(list, activityId);
+            if (found) activity = found;
+          })
+          .catch(function () {})
+      : Promise.resolve();
+
+    var readyPromise = fetchReg.then(function () {
+      if (!activity) return null;
+      buildSectionsDom();
+      return global.Classroom.init({
+        activityId: activity.id,
+        activityVersion: activity.version,
+        sections: activity.sections.map(function (s) { return { id: s.id, title: s.title }; }),
+        controlPollInterval: 5000,
+        answerSyncInterval: 10000
+      }).then(function (ev) {
+        var initialSec = readHashSection() || activity.sections[0].id;
+        selectSection(initialSec, false);
+        renderUI(ev);
+      });
     });
   }
 

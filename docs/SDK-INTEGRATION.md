@@ -70,9 +70,10 @@ if (Classroom.canInteract('A')) {
 }
 ```
 
-### 5. 註冊新教材到教師 Dashboard
+### 5. 註冊新教材到教師 Dashboard（零 GAS 改動）
 
-在 `activities/registry.js` 的 `CLT_ACTIVITIES` 陣列新增該教材的 `id`、`title`、`version`、`url` 及 `sections` 題目清單，教師 Dashboard 即可直接建立該教材的課堂並顯示對應題號的作答矩陣。
+將新教材的 `id`、`title`、`description`、`version`、`url` 及 `sections` 題目清單加入 [`activities/registry.json`](../activities/registry.json)，執行 `npm run build:gas`（自動同步 `activities/registry.js`）並推送至 GitHub Pages。
+已部署的教師 Dashboard 與首頁 `index.html` 會在開啟或按「手動刷新」時自動讀取 `registry.json`，無需重新部署 Google Apps Script。
 
 ---
 
@@ -111,5 +112,5 @@ if (Classroom.canInteract('A')) {
 5. 透過 Classroom.onStateChange(state) 更新 UI，所有自訂互動元件、按鈕與輸入框在 !Classroom.canInteract(sectionId) 時必須禁用。
 6. 學生每次提交作答時呼叫 Classroom.recordAnswer({ sectionId, questionId, answer, correct, attempt, durationMs })，並保留未提交草稿（Classroom.saveDraft/getDraft）。
 7. 不得在前端隱藏或自行解除鎖定／暫停遮罩，亦不得包含任何教師控制密鑰或直接寫入 Google Sheets 的程式碼。
-8. 同時輸出可加入 activities/registry.js 的 CLT_ACTIVITIES 設定物件。
+8. 同時輸出可加入 activities/registry.json 的設定物件（含 id、version、title、description、url、gasPage 與 sections）。
 ```
