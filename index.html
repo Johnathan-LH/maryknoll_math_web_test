@@ -9,7 +9,6 @@
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
     .card h2 { margin-top: 0; font-size: 18px; }
     .hero-btn { padding: 12px 18px; font-size: 16px; width: 100%; }
-    .teacher-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     details.dev-tools summary { cursor: pointer; font-weight: 600; color: var(--muted); }
   </style>
 </head>
@@ -20,7 +19,7 @@
       <p id="mode-subtitle" style="margin:0;color:var(--muted);">學生請點選教材並輸入老師提供的 6 位數課堂代碼即可開始。</p>
     </div>
 
-    <!-- 學生入口（最顯眼，上方） -->
+    <!-- 學生入口 -->
     <div class="grid">
       <div class="card">
         <h2>學生教材：主測試（9 題）</h2>
@@ -35,29 +34,11 @@
       </div>
     </div>
 
-    <!-- 教師正式入口（只儲存在教師自己電腦的 localStorage） -->
+    <!-- 教師正式入口（零配置直達 Google Sheets 後端） -->
     <div class="card">
       <h2>教師正式課堂控制（連接 Google Sheets）</h2>
-
-      <div id="teacher-saved-box" hidden>
-        <div class="teacher-row" style="margin-bottom:8px;">
-          <a id="open-teacher-gas-btn" class="btn btn-success" href="#" target="_blank" rel="noopener" style="padding:12px 18px;font-size:16px;">開啟我的正式教師 Dashboard（Google Sheets）</a>
-          <button type="button" id="edit-teacher-url-btn" class="btn">更改／清除網址</button>
-        </div>
-        <div style="font-size:12px;color:var(--muted);">已安全儲存在此瀏覽器本機（學生不會看到此按鈕）。</div>
-      </div>
-
-      <div id="teacher-setup-box">
-        <p style="margin-top:0;font-size:14px;color:var(--muted);">
-          首次使用請貼上你的 <strong>Google Apps Script 教師專用 `/exec` 網址</strong>（只會儲存在這部電腦／iPad 的瀏覽器內，學生看不到，亦不會上傳至 GitHub）：
-        </p>
-        <div class="teacher-row">
-          <input id="teacher-url-input" type="text" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1 1 320px;" />
-          <button type="button" id="save-teacher-url-btn" class="btn btn-primary">儲存於本機瀏覽器</button>
-          <button type="button" id="clear-teacher-url-btn" class="btn" hidden>清除</button>
-        </div>
-        <div id="teacher-url-msg" class="notice-banner danger" style="margin-top:8px;" hidden></div>
-      </div>
+      <a class="btn btn-success" href="https://script.google.com/macros/s/AKfycbxf_MCXtuHk4IwpEQfHoec9c8YSxmJskhR12hk2INGYvgZ845UqPtRALuq929y6nbAo/exec" target="_blank" rel="noopener" style="padding:12px 18px;font-size:16px;">開啟正式教師 Dashboard（Google Sheets）</a>
+      <p style="margin:8px 0 0;font-size:12px;color:var(--muted);">只限已授權教師 Google 帳戶進入，學生點按會被系統自動拒絕。</p>
     </div>
 
     <!-- 本機 Demo / 開發測試工具 -->
@@ -76,85 +57,15 @@
     </div>
   </div>
 
-  <script src="assets/config.js"></script>
   <script>
     (function () {
-      var STORAGE_KEY = 'clt_teacher_webapp_url';
       var host = window.location.hostname || '';
       var isLocal = host === '127.0.0.1' || host === 'localhost' || host === '';
-
-      var modeSubtitle = document.getElementById('mode-subtitle');
-      var devDetails = document.getElementById('dev-tools-details');
       if (isLocal) {
-        devDetails.open = true;
-        modeSubtitle.textContent = '目前為本機伺服器環境：學生頁預設為 Demo Mode（加上 ?mode=http 可連線真實 Google Sheets）。';
+        document.getElementById('dev-tools-details').open = true;
+        document.getElementById('mode-subtitle').textContent =
+          '目前為本機伺服器環境：學生頁預設為 Demo Mode（加上 ?mode=http 可連線真實 Google Sheets）。';
       }
-
-      var savedBox = document.getElementById('teacher-saved-box');
-      var setupBox = document.getElementById('teacher-setup-box');
-      var openBtn = document.getElementById('open-teacher-gas-btn');
-      var editBtn = document.getElementById('edit-teacher-url-btn');
-      var input = document.getElementById('teacher-url-input');
-      var saveBtn = document.getElementById('save-teacher-url-btn');
-      var clearBtn = document.getElementById('clear-teacher-url-btn');
-      var msgBox = document.getElementById('teacher-url-msg');
-
-      function isValidGasUrl(u) {
-        return typeof u === 'string' && /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(u.trim());
-      }
-
-      function renderTeacherBox() {
-        var saved = '';
-        try {
-          saved = window.localStorage.getItem(STORAGE_KEY) || '';
-        } catch (e) {
-          saved = '';
-        }
-        if (isValidGasUrl(saved)) {
-          openBtn.href = saved;
-          savedBox.hidden = false;
-          setupBox.hidden = true;
-          clearBtn.hidden = false;
-          input.value = saved;
-        } else {
-          savedBox.hidden = true;
-          setupBox.hidden = false;
-          clearBtn.hidden = true;
-        }
-      }
-
-      saveBtn.addEventListener('click', function () {
-        msgBox.hidden = true;
-        var val = input.value.trim();
-        if (!isValidGasUrl(val)) {
-          msgBox.textContent = '請輸入有效的 Google Apps Script Web App 網址（須以 https://script.google.com/macros/s/.../exec 格式）。';
-          msgBox.hidden = false;
-          return;
-        }
-        try {
-          window.localStorage.setItem(STORAGE_KEY, val);
-        } catch (e) {
-          msgBox.textContent = '無法寫入瀏覽器儲存空間。';
-          msgBox.hidden = false;
-          return;
-        }
-        renderTeacherBox();
-      });
-
-      editBtn.addEventListener('click', function () {
-        savedBox.hidden = true;
-        setupBox.hidden = false;
-      });
-
-      clearBtn.addEventListener('click', function () {
-        try {
-          window.localStorage.removeItem(STORAGE_KEY);
-        } catch (e) {}
-        input.value = '';
-        renderTeacherBox();
-      });
-
-      renderTeacherBox();
     })();
   </script>
 </body>
