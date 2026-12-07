@@ -104,6 +104,141 @@ var CLT_ACTIVITIES = [
         ]
       }
     ]
+  },
+  {
+    "id": "MATH-CIRCLE-001",
+    "version": "0.1.0",
+    "title": "圓方程探究（互動課件）",
+    "description": "從水平線與鉛垂線探究圓的標準式、相切、一般式與 DSE 題目（共 19 個檢查點）。",
+    "url": "activities/circle-eq.html",
+    "gasPage": "math-demo",
+    "sections": [
+      {
+        "id": "A",
+        "title": "Section A：標準式",
+        "questions": [
+          {
+            "id": "A1",
+            "text": "證明 1. 虛線 GP 是？",
+            "answer": "r"
+          },
+          {
+            "id": "A2",
+            "text": "證明 2. 水平邊 GQ 的長是？",
+            "answer": "xh"
+          },
+          {
+            "id": "A3",
+            "text": "證明 3. 鉛垂邊 QP 的長是？",
+            "answer": "yk"
+          },
+          {
+            "id": "A4",
+            "text": "證明 4. 畢氏定理標準式是？",
+            "answer": "std"
+          },
+          {
+            "id": "A5",
+            "text": "練習 (a) 圓心 (0, 0)，半徑 3",
+            "answer": "(0,0),r=3"
+          },
+          {
+            "id": "A6",
+            "text": "練習 (b) 圓心 (1, 7)，半徑 6",
+            "answer": "(1,7),r=6"
+          },
+          {
+            "id": "A7",
+            "text": "練習 (c) 圓心 (−2, 5)，半徑 10",
+            "answer": "(-2,5),r=10"
+          },
+          {
+            "id": "A8",
+            "text": "練習 (d) (x−4)²+(y−8)²=144 讀圓心半徑",
+            "answer": "(4,8),r=12"
+          },
+          {
+            "id": "A9",
+            "text": "練習 (e) x²+(y+6)²=9 讀圓心半徑",
+            "answer": "(0,-6),r=3"
+          },
+          {
+            "id": "A10",
+            "text": "練習 (f) 4(x−2)²+4(y+5)²=64 讀圓心半徑",
+            "answer": "(2,-5),r=4"
+          }
+        ]
+      },
+      {
+        "id": "B",
+        "title": "Section B：相切",
+        "questions": [
+          {
+            "id": "B1",
+            "text": "相切時圓心到直線的距離與半徑關係",
+            "answer": "eq"
+          },
+          {
+            "id": "B2",
+            "text": "水平切線切點 x 坐標等於？",
+            "answer": "h"
+          },
+          {
+            "id": "B3",
+            "text": "鉛垂切線切點 y 坐標等於？",
+            "answer": "k"
+          },
+          {
+            "id": "B4",
+            "text": "(x−1)²+(y+2)²=9 兩條水平切線 y",
+            "answer": "y=1,-5"
+          },
+          {
+            "id": "B5",
+            "text": "鉛垂線 x=4 切圓之切點坐標",
+            "answer": "(4,-2)"
+          }
+        ]
+      },
+      {
+        "id": "C",
+        "title": "Section C：一般式與圓心公式",
+        "questions": [
+          {
+            "id": "C1",
+            "text": "歸納一般式 x²+y²+Dx+Ey+F=0 圓心公式",
+            "answer": "neghalf"
+          }
+        ]
+      },
+      {
+        "id": "D",
+        "title": "Section D：DSE 簡易短題目",
+        "questions": [
+          {
+            "id": "D1",
+            "text": "2012 DSE Q17(a) 圓 C 方程標準式",
+            "answer": "(6,10),r=10"
+          }
+        ]
+      },
+      {
+        "id": "E",
+        "title": "Section E：DSE 進階題目",
+        "questions": [
+          {
+            "id": "E1",
+            "text": "2026 DSE Q16(a) 圓 C 方程標準式",
+            "answer": "(-6,9),r2=170"
+          },
+          {
+            "id": "E2",
+            "text": "2026 DSE Q16(b) ΔHPR 是否直角三角形",
+            "answer": "no"
+          }
+        ]
+      }
+    ]
   }
 ];
 

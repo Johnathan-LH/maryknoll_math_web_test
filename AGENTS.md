@@ -23,7 +23,8 @@ Guide for AI agents working in `classroom-live-tracker-poc/`. Language: 香港�
 ## Verification & completion gate
 
 Before reporting any code or registry change as done:
-1. Run `npm run build:gas` (regenerates `activities/registry.js` and `backend/dist/{student-app,teacher-app}/`).
-2. Run `npm run test:unit` (all tests in `tests/unit/*.test.js` must pass).
-3. Run `npx playwright test` (or targeted `tests/e2e/classroom.spec.mjs` for UI/SDK changes, plus full suite when touching sync/perf).
-4. If you modified `backend/shared/*`, `backend/gas/*`, `teacher/*`, or `sdk/*`, inform the user which GAS project (`CLT_Teacher_App` and/or `CLT_Student_App`) needs its `backend/dist/` file(s) re-pasted and redeployed—HTML-only activity additions require only `git push` to GitHub Pages.
+1. If you modified `sources/circle-eq/*`, run `npm run build:circle` first so `activities/circle-eq.html` is rebuilt.
+2. Run `npm run build:gas` (regenerates `activities/registry.js` and `backend/dist/{student-app,teacher-app}/`).
+3. Run `npm run test:unit` (all tests in `tests/unit/*.test.js` must pass).
+4. Run `npx playwright test` (or targeted `tests/e2e/classroom.spec.mjs` / `tests/e2e/circle-eq.spec.mjs` for UI/SDK changes, plus full suite when touching sync/perf).
+5. If you modified `backend/shared/*`, `backend/gas/*`, `teacher/*`, or `sdk/*`, inform the user which GAS project (`CLT_Teacher_App` and/or `CLT_Student_App`) needs its `backend/dist/` file(s) re-pasted and redeployed—HTML-only activity additions require only `git push` to GitHub Pages.

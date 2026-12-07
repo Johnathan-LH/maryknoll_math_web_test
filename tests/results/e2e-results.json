@@ -4,6 +4,7 @@
       "C:\\Program Files\\nodejs\\node.exe",
       "C:\\Users\\User\\Documents\\Antigravity\\2627mathwebtest\\classroom-live-tracker-poc\\node_modules\\@playwright\\test\\cli.js",
       "test",
+      "tests/e2e/circle-eq.spec.mjs",
       "tests/e2e/classroom.spec.mjs"
     ],
     "configFile": "C:\\Users\\User\\Documents\\Antigravity\\2627mathwebtest\\classroom-live-tracker-poc\\playwright.config.mjs",
@@ -98,6 +99,57 @@
   },
   "suites": [
     {
+      "title": "circle-eq.spec.mjs",
+      "file": "circle-eq.spec.mjs",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Circle Equations Activity E2E",
+          "file": "circle-eq.spec.mjs",
+          "line": 37,
+          "column": 6,
+          "specs": [
+            {
+              "title": "Full lifecycle: stations, 19-checkpoint sync, reload restore, lock/unlock, pause, and dual solution unlock",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 27555,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-07T06:04:08.844Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "bdd7ce51ce13ca0d5d43-c0a1b9e2dc2bcd73ba0b",
+              "file": "circle-eq.spec.mjs",
+              "line": 38,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
       "title": "classroom.spec.mjs",
       "file": "classroom.spec.mjs",
       "column": 0,
@@ -126,12 +178,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 4148,
+                      "duration": 4553,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-07T05:22:50.113Z",
+                      "startTime": "2026-12-07T06:04:36.692Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -160,12 +212,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 7208,
+                      "duration": 9075,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-07T05:22:54.848Z",
+                      "startTime": "2026-12-07T06:04:41.273Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -194,12 +246,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 8081,
+                      "duration": 8928,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-07T05:23:02.069Z",
+                      "startTime": "2026-12-07T06:04:50.359Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -228,12 +280,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 6639,
+                      "duration": 6014,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-07T05:23:10.167Z",
+                      "startTime": "2026-12-07T06:04:59.298Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -262,12 +314,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 17520,
+                      "duration": 17381,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-07T05:23:16.820Z",
+                      "startTime": "2026-12-07T06:05:05.325Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -296,12 +348,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 8076,
+                      "duration": 7973,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-07T05:23:34.364Z",
+                      "startTime": "2026-12-07T06:05:22.717Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -330,12 +382,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 20389,
+                      "duration": 23866,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-07T05:23:42.452Z",
+                      "startTime": "2026-12-07T06:05:30.701Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -355,9 +407,9 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-07T05:22:49.446Z",
-    "duration": 73825.474,
-    "expected": 7,
+    "startTime": "2026-12-07T06:04:08.252Z",
+    "duration": 106476.197,
+    "expected": 8,
     "skipped": 0,
     "unexpected": 0,
     "flaky": 0

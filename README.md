@@ -14,6 +14,7 @@
 - **常用教材直達連結**：
   - 主測試教材（9 題）：https://johnathan-lh.github.io/maryknoll_math_web_test/activities/math-demo.html
   - 第二教材（2 題）：https://johnathan-lh.github.io/maryknoll_math_web_test/activities/second-demo.html
+  - 圓方程探究（互動課件，19 個檢查點）：https://johnathan-lh.github.io/maryknoll_math_web_test/activities/circle-eq.html
   - GAS 跨網域連通性測試：https://johnathan-lh.github.io/maryknoll_math_web_test/tests/connectivity.html
 - **查看 Google Sheets 資料庫紀錄**：打開你的私人 Google Sheets 後，請切換至底部這 **5 個工作表分頁** 查看即時紀錄（不要停在空白的 `Sheet1`）：`Sessions`、`Participants`、`Answers`、`ClassroomState`、`ControlLogs`。
 
@@ -56,7 +57,8 @@ npm run serve
 - **新增／替換 HTML 教材標準流程（SOP）**：[`docs/ADD-OR-REPLACE-ACTIVITY.md`](docs/ADD-OR-REPLACE-ACTIVITY.md)
 - **維護與擴充手冊（除錯／遷移後端）**：[`docs/MAINTENANCE.md`](docs/MAINTENANCE.md)
 - `sdk/classroom-tracker.js`：通用學生追蹤與控制 SDK
-- `activities/`：`registry.json`（單一教材來源）、自動產生的 `registry.js`、`math-demo.html`（9 題）、`second-demo.html`（2 題）
+- `activities/`：`registry.json`（單一教材來源）、自動產生的 `registry.js`、`math-demo.html`（9 題）、`second-demo.html`（2 題）、`circle-eq.html`（《圓方程探究》19 檢查點單檔產物）及 `refs/`（靜態參考圖與 PDF）
+- `sources/circle-eq/`：《圓方程探究》React + Tailwind + KaTeX + Vite 單檔打包原始碼（執行 `npm run build:circle` 產出 `activities/circle-eq.html`）
 - `teacher/`：教師單頁 Dashboard（`index.html`、`dashboard.js`、`stats.js`）
 - `backend/shared/`：Node／瀏覽器／GAS 共用核心邏輯（`common.js`、`student-core.js`、`teacher-core.js`、`memory-store.js`）
 - `backend/gas/` & `backend/dist/`：Google Apps Script 雙專案原始碼與打包產物

@@ -88,6 +88,18 @@
 
 ---
 
+### 路徑 B-2：將外部 React / Vite 專案（如 Grok App Builder）抽離核心並打包成單一 HTML
+
+若老師提供的是 React / Vite / Tailwind 專案壓縮包（例如 Grok App Builder 匯出包），不需要把整套平台路由或認證／資料庫樣板搬進來，可依此標準範本整合（實際範例見 [`sources/circle-eq/`](../sources/circle-eq/package.json)）：
+
+1. **僅抽離核心教學元件**：將課程 UI 與互動元件放進 `sources/<activity-slug>/src/`，丟棄 `.grok/`、`.vercel/`、平台 auth／DB／multiplayer 樣板；靜態圖片或 PDF 放入 `activities/refs/`。
+2. **改用相對路徑**：將站內資源引用（例如 `/refs/...`）改為 `./refs/...`，確保部署於 GitHub Pages 子路徑（`/maryknoll_math_web_test/`）時不會 404。
+3. **Vite 單檔輸出並預載 SDK 腳本**：在 `vite.config.ts` 使用 `vite-plugin-singlefile`（`base: './'`，`outDir: '../../activities'`），並透過 `transformIndexHtml` 在 `<script type="module">` 之前注入 7 個共用 `<script>`（`../assets/config.js`、`data-demo-only="true"` 後端腳本與 `../sdk/classroom-tracker.js`），確保 `window.Classroom` 在 React 掛載前就緒。
+4. **React 19 與 `Classroom.bindSection()` 安全雙層包裝**：由於 `bindSection(sectionId, el)` 會搬移容器子節點並切換 `hidden`，在 React 中務必讓外層 `ref` 容器永久掛載（外層 `#work-area` 用 `hidden={!identity}` 控制顯示），並在 `ref` 內包兩層 `<div>`（第二層才放 `key={sessionKey}` 重設作答狀態），避免 React 19 DOM reconciliation 衝突（範例見 `sources/circle-eq/src/components/course/course.tsx` 的 `SdkSectionGate`）。
+5. **打包與驗證**：先執行專屬建置指令（例如 `npm run build:circle`）產出 `activities/<slug>.html`，再跑下方「上線前必跑驗證」。
+
+---
+
 ### 路徑 C：替換或下架舊教材
 
 - **原地更新題目／介面**：保留原本 `id`（例如 `MATH-POC-001`）不變，直接修改對應 HTML 或 `registry.json` 內的題目／`title`／`version`。
