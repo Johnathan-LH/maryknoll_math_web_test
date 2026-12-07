@@ -92,6 +92,12 @@
   var storageStats = null;
   var sectionFilter = 'ALL'; // 'ALL' | 'OPEN' | secId
   var studentFilter = 'ALL'; // 'ALL' | 'WRONG' | 'INCOMPLETE' | 'OFFLINE'
+  var wrongScope = 'ALL'; // 'ALL' | 'OPEN' | secId
+  var wrongMode = 'ALL_WRONG'; // 'ALL_WRONG' | 'CURRENT_WRONG'
+  var wrongSort = 'MOST_WRONG'; // 'MOST_WRONG' | 'ORDER'
+  var hideStandardAnswer = false;
+  var expandedWrongCards = Object.create(null);
+  var lastWrongSummaryIds = [];
   var anonymousMode = false;
   var selectedDetail = null; // { type: 'cell', participantId, questionId } | { type: 'question', questionId }
 
@@ -148,12 +154,23 @@
   var ackUnconfirmed = document.getElementById('ack-unconfirmed');
   var ackOffline = document.getElementById('ack-offline');
 
+  var jumpWrongSummaryBtn = document.getElementById('jump-wrong-summary-btn');
   var toggleAnonBtn = document.getElementById('toggle-anon-btn');
   var sectionFilterBar = document.getElementById('section-filter-bar');
   var studentFilterBar = document.getElementById('student-filter-bar');
   var matrixHead = document.getElementById('matrix-head');
   var matrixBody = document.getElementById('matrix-body');
   var cellDetailPanel = document.getElementById('cell-detail-panel');
+
+  var areaWrongSummary = document.getElementById('area-wrong-summary');
+  var wrongSummaryMeta = document.getElementById('wrong-summary-meta');
+  var toggleHideAnsBtn = document.getElementById('toggle-hide-ans-btn');
+  var copyWrongSummaryBtn = document.getElementById('copy-wrong-summary-btn');
+  var wrongScopeBar = document.getElementById('wrong-scope-bar');
+  var wrongModeBar = document.getElementById('wrong-mode-bar');
+  var wrongSortBar = document.getElementById('wrong-sort-bar');
+  var wrongSummaryEmpty = document.getElementById('wrong-summary-empty');
+  var wrongSummaryGrid = document.getElementById('wrong-summary-grid');
 
   var kpiJoined = document.getElementById('kpi-joined');
   var kpiAnswered = document.getElementById('kpi-answered');
@@ -303,12 +320,12 @@
   var secControlNodes = {}; // { [secId]: { badge, btn } }
   var quickActionBtns = [];
   var renderedMatrixHeadKey = '';
-  var headNodes = { qThById: {}, accThById: {}, qMetaMap: {} };
+  var headNodes = { qThById: {}, accThById: {}, wrongThById: {}, qMetaMap: {} };
   var renderedMatrixBodyKey = '';
   var bodyRowNodes = [];
 
   matrixHead.addEventListener('click', function (ev) {
-    var btn = ev.target && ev.target.closest ? ev.target.closest('button.q-head-btn[data-qid]') : null;
+    var btn = ev.target && ev.target.closest ? ev.target.closest('button.q-head-btn[data-qid], button.q-wrong-btn[data-qid]') : null;
     if (!btn) return;
     var qId = btn.getAttribute('data-qid');
     if (!qId) return;
@@ -651,6 +668,18 @@
         emptyP.textContent = '尚無學生作答紀錄。';
         cellDetailPanel.appendChild(emptyP);
       } else {
+        if (qStat.topWrongAnswers && qStat.topWrongAnswers.length > 0) {
+          var wrongCallout = document.createElement('div');
+          wrongCallout.className = 'detail-wrong-callout';
+          var topParts = [];
+          for (var twi = 0; twi < qStat.topWrongAnswers.length; twi++) {
+            var tw = qStat.topWrongAnswers[twi];
+            topParts.push((twi + 1) + '. ' + global.CLTStats.formatAnswerDisplay(tw.answer, qMeta) + '（' + tw.studentCount + ' 人）');
+          }
+          wrongCallout.textContent = '最常見錯答：' + topParts.join('｜');
+          cellDetailPanel.appendChild(wrongCallout);
+        }
+
         var distHeader = document.createElement('div');
         distHeader.style.marginTop = '8px';
         distHeader.style.fontWeight = '700';
@@ -682,7 +711,11 @@
 
           var cntSpan = document.createElement('span');
           cntSpan.style.color = 'var(--muted)';
-          cntSpan.textContent = item.studentCount + ' 人（' + item.attemptCount + ' 次）';
+          var cntText = item.studentCount + ' 人（' + item.attemptCount + ' 次）';
+          if (!item.correct && item.currentStudentCount > 0) {
+            cntText += ' · 仍錯 ' + item.currentStudentCount + ' 人';
+          }
+          cntSpan.textContent = cntText;
 
           dLi.appendChild(ansSpan);
           dLi.appendChild(track);
@@ -692,6 +725,387 @@
         cellDetailPanel.appendChild(dList);
       }
       cellDetailPanel.hidden = false;
+    }
+  }
+
+  function copyTextWithFeedback(text, btn, defaultLabel) {
+    if (!text) return;
+    function markCopied() {
+      if (!btn) return;
+      btn.textContent = '已複製';
+      setTimeout(function () { btn.textContent = defaultLabel; }, 1500);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(markCopied).catch(function () {
+        markCopied();
+      });
+      return;
+    }
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      markCopied();
+    } catch (e) {
+      // ignore copy fallback failure
+    }
+  }
+
+  var renderedWrongFilterKey = '';
+  var wrongScopeBtns = {};
+  var wrongModeBtns = {};
+  var wrongSortBtns = {};
+
+  function renderWrongFilterBars(secKeys, act) {
+    var scopeOpts = [{ id: 'ALL', label: '全部' }, { id: 'OPEN', label: '只看開放中' }];
+    for (var i = 0; i < secKeys.length; i++) {
+      scopeOpts.push({ id: secKeys[i], label: 'Section ' + secKeys[i], title: findSectionTitle(act, secKeys[i]) });
+    }
+    if (!scopeOpts.some(function (o) { return o.id === wrongScope; })) {
+      wrongScope = 'ALL';
+    }
+
+    var modeOpts = [
+      { id: 'ALL_WRONG', label: '曾犯錯（含已改對）' },
+      { id: 'CURRENT_WRONG', label: '僅目前仍錯' }
+    ];
+    var sortOpts = [
+      { id: 'MOST_WRONG', label: '最多人錯優先' },
+      { id: 'ORDER', label: '按題號' }
+    ];
+
+    var fKey = (act ? act.id : '') + ':' + secKeys.join(',');
+    if (fKey !== renderedWrongFilterKey) {
+      renderedWrongFilterKey = fKey;
+      wrongScopeBtns = {};
+      wrongModeBtns = {};
+      wrongSortBtns = {};
+      if (wrongScopeBar) wrongScopeBar.textContent = '';
+      if (wrongModeBar) wrongModeBar.textContent = '';
+      if (wrongSortBar) wrongSortBar.textContent = '';
+
+      if (wrongScopeBar) {
+        for (var si = 0; si < scopeOpts.length; si++) {
+          (function (opt) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = opt.label;
+            if (opt.title) btn.title = opt.title;
+            btn.setAttribute('data-wrong-scope', opt.id);
+            btn.addEventListener('click', function () {
+              wrongScope = opt.id;
+              renderDashboard();
+            });
+            wrongScopeBar.appendChild(btn);
+            wrongScopeBtns[opt.id] = btn;
+          })(scopeOpts[si]);
+        }
+      }
+
+      if (wrongModeBar) {
+        for (var mi = 0; mi < modeOpts.length; mi++) {
+          (function (opt) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = opt.label;
+            btn.setAttribute('data-wrong-mode', opt.id);
+            btn.addEventListener('click', function () {
+              wrongMode = opt.id;
+              renderDashboard();
+            });
+            wrongModeBar.appendChild(btn);
+            wrongModeBtns[opt.id] = btn;
+          })(modeOpts[mi]);
+        }
+      }
+
+      if (wrongSortBar) {
+        for (var soi = 0; soi < sortOpts.length; soi++) {
+          (function (opt) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = opt.label;
+            btn.setAttribute('data-wrong-sort', opt.id);
+            btn.addEventListener('click', function () {
+              wrongSort = opt.id;
+              renderDashboard();
+            });
+            wrongSortBar.appendChild(btn);
+            wrongSortBtns[opt.id] = btn;
+          })(sortOpts[soi]);
+        }
+      }
+    }
+
+    for (var usi = 0; usi < scopeOpts.length; usi++) {
+      var scId = scopeOpts[usi].id;
+      if (wrongScopeBtns[scId]) {
+        wrongScopeBtns[scId].className = 'pill-btn' + (wrongScope === scId ? ' active' : '');
+      }
+    }
+    for (var umi = 0; umi < modeOpts.length; umi++) {
+      var mId = modeOpts[umi].id;
+      if (wrongModeBtns[mId]) {
+        wrongModeBtns[mId].className = 'pill-btn' + (wrongMode === mId ? ' active' : '');
+      }
+    }
+    for (var usoi = 0; usoi < sortOpts.length; usoi++) {
+      var soId = sortOpts[usoi].id;
+      if (wrongSortBtns[soId]) {
+        wrongSortBtns[soId].className = 'pill-btn' + (wrongSort === soId ? ' active' : '');
+      }
+    }
+
+    if (toggleHideAnsBtn) {
+      toggleHideAnsBtn.className = 'btn btn-sm' + (hideStandardAnswer ? ' btn-toggle-active' : '');
+      toggleHideAnsBtn.setAttribute('aria-pressed', hideStandardAnswer ? 'true' : 'false');
+      toggleHideAnsBtn.textContent = hideStandardAnswer ? '已隱藏標準答案' : '隱藏標準答案';
+    }
+  }
+
+  function renderWrongSummary(stats, qMetaMap, viewState, secKeys, act, displayNameByPid) {
+    if (!areaWrongSummary) return;
+    renderWrongFilterBars(secKeys, act);
+
+    var secs = (viewState && viewState.sections) || {};
+    var totalWrongQuestions = 0;
+    var filtered = [];
+
+    for (var i = 0; i < stats.questionStats.length; i++) {
+      var qSt = stats.questionStats[i];
+      var summary = global.CLTStats.summarizeQuestionWrongAnswers(qSt, qMetaMap[qSt.questionId], {
+        mode: wrongMode,
+        limit: 3
+      });
+      if (summary.items.length > 0) {
+        totalWrongQuestions += 1;
+      } else {
+        continue;
+      }
+
+      var qSec = qSt.questionId.charAt(0);
+      if (wrongScope === 'OPEN' && secs[qSec] !== 'OPEN') continue;
+      if (wrongScope !== 'ALL' && wrongScope !== 'OPEN' && qSec !== wrongScope) continue;
+
+      filtered.push({ summary: summary, orderIdx: i });
+    }
+
+    if (jumpWrongSummaryBtn) {
+      jumpWrongSummaryBtn.textContent = '錯答總結（' + totalWrongQuestions + ' 題有錯）';
+    }
+
+    if (wrongSort === 'MOST_WRONG') {
+      filtered.sort(function (a, b) {
+        if (b.summary.wrongStudentCount !== a.summary.wrongStudentCount) {
+          return b.summary.wrongStudentCount - a.summary.wrongStudentCount;
+        }
+        if (b.summary.currentWrongCount !== a.summary.currentWrongCount) {
+          return b.summary.currentWrongCount - a.summary.currentWrongCount;
+        }
+        return a.orderIdx - b.orderIdx;
+      });
+    }
+
+    lastWrongSummaryIds = filtered.map(function (entry) { return entry.summary.questionId; });
+
+    if (wrongSummaryMeta) {
+      if (filtered.length > 0) {
+        wrongSummaryMeta.textContent = filtered.length + ' 題有錯答';
+        wrongSummaryMeta.className = 'badge badge-danger';
+      } else {
+        wrongSummaryMeta.textContent = '尚無錯答';
+        wrongSummaryMeta.className = 'badge';
+      }
+    }
+    if (copyWrongSummaryBtn) {
+      copyWrongSummaryBtn.disabled = filtered.length === 0;
+    }
+
+    if (filtered.length === 0) {
+      if (wrongSummaryEmpty) {
+        wrongSummaryEmpty.textContent = totalWrongQuestions > 0
+          ? '目前篩選範圍及統計口徑下沒有錯答紀錄（可切換「範圍」或「統計口徑」查看）。'
+          : '目前尚未有學生錯答紀錄，學生提交錯答後會自動即時總結於此。';
+        wrongSummaryEmpty.hidden = false;
+      }
+      if (wrongSummaryGrid) {
+        wrongSummaryGrid.hidden = true;
+        wrongSummaryGrid.textContent = '';
+      }
+      return;
+    }
+
+    if (wrongSummaryEmpty) wrongSummaryEmpty.hidden = true;
+    if (!wrongSummaryGrid) return;
+    wrongSummaryGrid.hidden = false;
+    wrongSummaryGrid.textContent = '';
+
+    for (var fi = 0; fi < filtered.length; fi++) {
+      (function (summary) {
+        var card = document.createElement('article');
+        var isResolved = wrongMode === 'ALL_WRONG' && summary.currentWrongCount === 0;
+        card.className = 'wrong-card' + (isResolved ? ' is-resolved' : '');
+        card.setAttribute('data-wrong-qid', summary.questionId);
+
+        var head = document.createElement('div');
+        head.className = 'wrong-card-head';
+
+        var titleGroup = document.createElement('div');
+        titleGroup.className = 'wrong-card-title-group';
+        var qidBtn = document.createElement('button');
+        qidBtn.type = 'button';
+        qidBtn.className = 'wrong-card-qid';
+        qidBtn.textContent = summary.questionId;
+        qidBtn.title = '點擊於上方矩陣檢視 ' + summary.questionId + ' 完整分布';
+        qidBtn.addEventListener('click', function () {
+          selectedDetail = { type: 'question', questionId: summary.questionId };
+          renderDashboard();
+          cellDetailPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+        var qTextSpan = document.createElement('span');
+        qTextSpan.className = 'wrong-card-qtext';
+        qTextSpan.textContent = summary.questionText || '（未設定題目說明）';
+        titleGroup.appendChild(qidBtn);
+        titleGroup.appendChild(qTextSpan);
+
+        var badges = document.createElement('div');
+        badges.className = 'wrong-card-badges';
+        var wrongBadge = document.createElement('span');
+        wrongBadge.className = 'badge badge-danger';
+        wrongBadge.textContent = summary.wrongStudentCount + '/' + summary.attemptedCount +
+          (wrongMode === 'CURRENT_WRONG' ? ' 人仍錯' : ' 人曾錯');
+        badges.appendChild(wrongBadge);
+
+        if (wrongMode === 'ALL_WRONG') {
+          var statusBadge = document.createElement('span');
+          if (summary.currentWrongCount > 0) {
+            statusBadge.className = 'badge badge-warn';
+            statusBadge.textContent = summary.currentWrongCount + ' 人仍錯';
+          } else {
+            statusBadge.className = 'badge badge-ok';
+            statusBadge.textContent = '已全改對';
+          }
+          badges.appendChild(statusBadge);
+        }
+
+        head.appendChild(titleGroup);
+        head.appendChild(badges);
+        card.appendChild(head);
+
+        if (!hideStandardAnswer) {
+          var stdEl = document.createElement('div');
+          stdEl.className = 'wrong-card-std';
+          stdEl.textContent = '標準答案：' + summary.standardAnswer;
+          card.appendChild(stdEl);
+        }
+
+        var isExpanded = Boolean(expandedWrongCards[summary.questionId]);
+        var visibleItems = isExpanded ? summary.items.concat(summary.remainingItems) : summary.items;
+
+        var list = document.createElement('ul');
+        list.className = 'wrong-rank-list';
+        for (var vi = 0; vi < visibleItems.length; vi++) {
+          var item = visibleItems[vi];
+          var li = document.createElement('li');
+          li.className = 'wrong-rank-item';
+          if (item.participantIds && item.participantIds.length > 0) {
+            var names = [];
+            for (var pni = 0; pni < item.participantIds.length; pni++) {
+              var nm = displayNameByPid[item.participantIds[pni]];
+              if (nm) names.push(nm);
+            }
+            if (names.length > 0) {
+              li.title = '作答學生：' + names.join('、');
+            }
+          }
+
+          var topRow = document.createElement('div');
+          topRow.className = 'wrong-rank-top';
+
+          var labelSpan = document.createElement('span');
+          labelSpan.className = 'wrong-rank-label';
+          var rankNum = document.createElement('span');
+          rankNum.className = 'wrong-rank-num';
+          rankNum.textContent = '#' + (vi + 1);
+          labelSpan.appendChild(rankNum);
+          labelSpan.appendChild(document.createTextNode(item.label));
+
+          var countSpan = document.createElement('span');
+          countSpan.className = 'wrong-rank-count';
+          var countTxt = item.count + ' 人（' + item.pctOfAttempted + '%）';
+          if (wrongMode === 'ALL_WRONG' && item.currentStudentCount > 0) {
+            countTxt += ' · 仍錯 ' + item.currentStudentCount;
+          }
+          countSpan.textContent = countTxt;
+
+          topRow.appendChild(labelSpan);
+          topRow.appendChild(countSpan);
+
+          var track = document.createElement('div');
+          track.className = 'wrong-rank-bar-track';
+          var fill = document.createElement('div');
+          fill.className = 'wrong-rank-bar-fill';
+          fill.style.width = Math.min(100, Math.max(4, item.pctOfAttempted)) + '%';
+          track.appendChild(fill);
+
+          li.appendChild(topRow);
+          li.appendChild(track);
+          list.appendChild(li);
+        }
+        card.appendChild(list);
+
+        if (summary.remainingDistinctCount > 0) {
+          var expandBtn = document.createElement('button');
+          expandBtn.type = 'button';
+          expandBtn.className = 'btn btn-sm';
+          expandBtn.style.alignSelf = 'flex-start';
+          expandBtn.textContent = isExpanded
+            ? '收合其餘錯答'
+            : '展開其餘 ' + summary.remainingDistinctCount + ' 種錯答';
+          expandBtn.addEventListener('click', function () {
+            expandedWrongCards[summary.questionId] = !expandedWrongCards[summary.questionId];
+            renderDashboard();
+          });
+          card.appendChild(expandBtn);
+        }
+
+        var footer = document.createElement('div');
+        footer.className = 'wrong-card-footer';
+
+        var distBtn = document.createElement('button');
+        distBtn.type = 'button';
+        distBtn.className = 'btn btn-sm';
+        distBtn.textContent = '查看完整分布';
+        distBtn.addEventListener('click', function () {
+          selectedDetail = { type: 'question', questionId: summary.questionId };
+          renderDashboard();
+          cellDetailPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+
+        var copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'btn btn-sm';
+        copyBtn.textContent = '複製此題摘要';
+        copyBtn.addEventListener('click', function () {
+          var txt = global.CLTStats.buildWrongSummaryText(stats, qMetaMap, {
+            questionId: summary.questionId,
+            mode: wrongMode,
+            hideStandardAnswer: hideStandardAnswer
+          });
+          copyTextWithFeedback(txt, copyBtn, '複製此題摘要');
+        });
+
+        footer.appendChild(distBtn);
+        footer.appendChild(copyBtn);
+        card.appendChild(footer);
+
+        wrongSummaryGrid.appendChild(card);
+      })(filtered[fi].summary);
     }
   }
 
@@ -721,12 +1135,34 @@
       stuFilterBtns = {};
       renderedMatrixHeadKey = '';
       renderedMatrixBodyKey = '';
-      headNodes = { qThById: {}, accThById: {}, qMetaMap: {} };
+      renderedWrongFilterKey = '';
+      wrongScopeBtns = {};
+      wrongModeBtns = {};
+      wrongSortBtns = {};
+      lastWrongSummaryIds = [];
+      headNodes = { qThById: {}, accThById: {}, wrongThById: {}, qMetaMap: {} };
       bodyRowNodes = [];
       sectionControlsEl.textContent = '';
       quickActionsEl.textContent = '';
       sectionFilterBar.textContent = '';
       studentFilterBar.textContent = '';
+      if (wrongScopeBar) wrongScopeBar.textContent = '';
+      if (wrongModeBar) wrongModeBar.textContent = '';
+      if (wrongSortBar) wrongSortBar.textContent = '';
+      if (wrongSummaryGrid) {
+        wrongSummaryGrid.textContent = '';
+        wrongSummaryGrid.hidden = true;
+      }
+      if (wrongSummaryEmpty) {
+        wrongSummaryEmpty.textContent = '請先建立新課堂或選擇現有課堂。';
+        wrongSummaryEmpty.hidden = false;
+      }
+      if (wrongSummaryMeta) {
+        wrongSummaryMeta.textContent = '尚無錯答';
+        wrongSummaryMeta.className = 'badge';
+      }
+      if (copyWrongSummaryBtn) copyWrongSummaryBtn.disabled = true;
+      if (jumpWrongSummaryBtn) jumpWrongSummaryBtn.textContent = '錯答總結（0 題有錯）';
       matrixHead.textContent = '';
       matrixBody.textContent = '';
       qStatsBody.textContent = '';
@@ -802,6 +1238,11 @@
       qStatById[stats.questionStats[qsMapI].questionId] = stats.questionStats[qsMapI];
     }
 
+    var displayNameByPid = Object.create(null);
+    for (var dni = 0; dni < stats.rows.length; dni++) {
+      displayNameByPid[stats.rows[dni].participant.participant_id] = getDisplayStudentName(stats.rows[dni], dni);
+    }
+
     // Ack summary
     if (viewState.globalPaused) {
       ackSummary.textContent = '全班已暫停：' + stats.ackCount + '/' + stats.totalJoined + ' 名學生已確認（狀態 v' + viewState.stateVersion + '）';
@@ -835,15 +1276,15 @@
       }
     }
 
-    // Matrix Header (3 rows: Section groups, Question IDs, Class accuracy summary; rebuilt only on structural change)
+    // Matrix Header (4 rows: Section groups, Question IDs, Class accuracy summary, Top wrong answer; rebuilt only on structural change)
     var hasQCols = visibleQIds.length > 0;
     var headStructKey = act.id + '|' + visibleQIds.join(',') + '|' +
       secGroups.map(function (g) { return g.secId + ':' + g.title; }).join(',');
     if (headStructKey !== renderedMatrixHeadKey) {
       renderedMatrixHeadKey = headStructKey;
-      headNodes = { qThById: {}, accThById: {}, secTintById: secTintById };
+      headNodes = { qThById: {}, accThById: {}, wrongThById: {}, secTintById: secTintById };
       matrixHead.textContent = '';
-      var rowSpanAll = hasQCols ? 3 : 1;
+      var rowSpanAll = hasQCols ? 4 : 1;
 
       var hr1 = document.createElement('tr');
       var thStu = document.createElement('th');
@@ -875,6 +1316,8 @@
         var hr2 = document.createElement('tr');
         var hr3 = document.createElement('tr');
         hr3.className = 'matrix-acc-row';
+        var hr4 = document.createElement('tr');
+        hr4.className = 'matrix-wrong-row';
 
         for (var vqi = 0; vqi < visibleQIds.length; vqi++) {
           var qId = visibleQIds[vqi];
@@ -894,20 +1337,31 @@
           var thAcc = document.createElement('th');
           hr3.appendChild(thAcc);
 
+          var thWrong = document.createElement('th');
+          var wBtn = document.createElement('button');
+          wBtn.type = 'button';
+          wBtn.className = 'q-wrong-btn';
+          wBtn.setAttribute('data-qid', qId);
+          thWrong.appendChild(wBtn);
+          hr4.appendChild(thWrong);
+
           headNodes.qThById[qId] = { th: thQ, btn: qBtn, tint: tint, isSecStart: isSecStartH };
           headNodes.accThById[qId] = { th: thAcc, isSecStart: isSecStartH };
+          headNodes.wrongThById[qId] = { th: thWrong, btn: wBtn, isSecStart: isSecStartH };
         }
 
         matrixHead.appendChild(hr2);
         matrixHead.appendChild(hr3);
+        matrixHead.appendChild(hr4);
       }
     }
 
-    // Update header tooltips, selection highlight, and accuracy row in-place
+    // Update header tooltips, selection highlight, accuracy row, and top-wrong row in-place
     for (var uqi = 0; uqi < visibleQIds.length; uqi++) {
       var uQid = visibleQIds[uqi];
       var hRef = headNodes.qThById[uQid];
       var aRef = headNodes.accThById[uQid];
+      var wRef = headNodes.wrongThById[uQid];
       var qMetaH = qMetaMap[uQid];
       var stdLabelH = global.CLTStats.formatCorrectAnswer(qMetaH);
       var isQSelected = selectedDetail && selectedDetail.type === 'question' && selectedDetail.questionId === uQid;
@@ -915,8 +1369,8 @@
         hRef.th.className = 'q-head-th sec-tint-' + hRef.tint + (hRef.isSecStart ? ' sec-start' : '') + (isQSelected ? ' cell-selected' : '');
         hRef.btn.title = uQid + (qMetaH && qMetaH.text ? '：' + qMetaH.text : '') + '｜標準答案：' + stdLabelH + '（點擊查看詳情）';
       }
+      var qSt = qStatById[uQid];
       if (aRef) {
-        var qSt = qStatById[uQid];
         var accCls = aRef.isSecStart ? 'sec-start' : '';
         if (!qSt || qSt.correctRate === null) {
           aRef.th.textContent = '—';
@@ -927,6 +1381,27 @@
           aRef.th.textContent = pct + '%';
           aRef.th.className = (accCls ? accCls + ' ' : '') + (pct >= 80 ? 'acc-high' : (pct >= 50 ? 'acc-mid' : 'acc-low'));
           aRef.th.title = uQid + ' 最終答對率 ' + pct + '%（' + qSt.finalCorrectCount + '/' + qSt.attemptedCount + ' 人）';
+        }
+      }
+      if (wRef) {
+        var wSummary = qSt ? global.CLTStats.summarizeQuestionWrongAnswers(qSt, qMetaH, { mode: wrongMode, limit: 3 }) : null;
+        var wBaseCls = wRef.isSecStart ? 'sec-start ' : '';
+        if (wSummary && wSummary.items.length > 0) {
+          var wTop = wSummary.items[0];
+          wRef.th.className = wBaseCls + 'has-wrong';
+          wRef.btn.className = 'q-wrong-btn';
+          wRef.btn.textContent = wTop.label + ' (' + wTop.count + ')';
+          var wTipLines = [uQid + ' 最常見錯答：'];
+          for (var wti = 0; wti < wSummary.items.length; wti++) {
+            wTipLines.push((wti + 1) + '. ' + wSummary.items[wti].label + '（' + wSummary.items[wti].count + ' 人）');
+          }
+          wTipLines.push('（點擊查看完整分布）');
+          wRef.btn.title = wTipLines.join('\n');
+        } else {
+          wRef.th.className = wBaseCls.trim();
+          wRef.btn.className = 'q-wrong-btn q-wrong-empty';
+          wRef.btn.textContent = '—';
+          wRef.btn.title = uQid + ' 暫無錯答（點擊查看題目分布）';
         }
       }
     }
@@ -1056,8 +1531,9 @@
       rNodes.relBtn.disabled = isEnded || row.participant.is_released;
     }
 
-    // Live-update open detail panel
+    // Live-update open detail panel & live wrong-answer summary cards
     renderDetailPanel(stats, qMetaMap);
+    renderWrongSummary(stats, qMetaMap, viewState, secKeys, act, displayNameByPid);
 
     // Overall KPIs
     kpiJoined.textContent = String(stats.totalJoined);
@@ -1135,10 +1611,24 @@
 
         var cWrong = document.createElement('td');
         cWrong.className = 'q-ans-cell';
-        if (qsItem.topWrongAnswer) {
-          cWrong.textContent = global.CLTStats.formatAnswerDisplay(qsItem.topWrongAnswer.answer, qMetaRow) +
-            '（' + qsItem.topWrongAnswer.studentCount + ' 人）';
-          cWrong.style.color = '#b91c1c';
+        if (qsItem.topWrongAnswers && qsItem.topWrongAnswers.length > 0) {
+          var wUl = document.createElement('ul');
+          wUl.className = 'q-wrong-list';
+          for (var wli = 0; wli < qsItem.topWrongAnswers.length; wli++) {
+            var wItem = qsItem.topWrongAnswers[wli];
+            var wLi = document.createElement('li');
+            wLi.className = 'q-wrong-item' + (wli === 0 ? ' is-primary' : '');
+            var wLabel = global.CLTStats.formatAnswerDisplay(wItem.answer, qMetaRow) + '（' + wItem.studentCount + ' 人）';
+            wLi.textContent = wli === 0 ? wLabel : ('#' + (wli + 1) + ' ' + wLabel);
+            wUl.appendChild(wLi);
+          }
+          if (qsItem.otherWrongAnswerCount > 0) {
+            var wMore = document.createElement('li');
+            wMore.className = 'q-wrong-more';
+            wMore.textContent = '另有 ' + qsItem.otherWrongAnswerCount + ' 種錯答';
+            wUl.appendChild(wMore);
+          }
+          cWrong.appendChild(wUl);
         } else {
           cWrong.textContent = '—';
           cWrong.style.color = 'var(--muted)';
@@ -1342,6 +1832,8 @@
       currentParticipants = [];
       answersBySession[currentSessionId] = { cursor: 0, list: [] };
       sectionFilter = 'ALL';
+      wrongScope = 'ALL';
+      expandedWrongCards = Object.create(null);
       selectedDetail = null;
       announcementInput.value = '';
       return Promise.all([loadSessionsList(currentSessionId), refreshStorageStats()]);
@@ -1352,6 +1844,8 @@
     currentSessionId = sessionSelect.value;
     currentState = null;
     sectionFilter = 'ALL';
+    wrongScope = 'ALL';
+    expandedWrongCards = Object.create(null);
     closeDetailPanel();
     announcementInput.value = '';
     refreshDashboard();
@@ -1369,6 +1863,31 @@
     anonymousMode = !anonymousMode;
     renderDashboard();
   });
+
+  if (jumpWrongSummaryBtn && areaWrongSummary) {
+    jumpWrongSummaryBtn.addEventListener('click', function () {
+      areaWrongSummary.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
+  if (toggleHideAnsBtn) {
+    toggleHideAnsBtn.addEventListener('click', function () {
+      hideStandardAnswer = !hideStandardAnswer;
+      renderDashboard();
+    });
+  }
+
+  if (copyWrongSummaryBtn) {
+    copyWrongSummaryBtn.addEventListener('click', function () {
+      if (!lastStats || lastWrongSummaryIds.length === 0) return;
+      var txt = global.CLTStats.buildWrongSummaryText(lastStats.stats, lastQMetaMap, {
+        questionIds: lastWrongSummaryIds,
+        mode: wrongMode,
+        hideStandardAnswer: hideStandardAnswer
+      });
+      copyTextWithFeedback(txt, copyWrongSummaryBtn, '複製錯答摘要');
+    });
+  }
 
   pauseAllBtn.addEventListener('click', function () {
     mutateControl('setGlobalPause', { sessionId: currentSessionId, paused: true }, function (draft) {
@@ -1531,6 +2050,8 @@
         currentParticipants = [];
         sectionFilter = 'ALL';
         studentFilter = 'ALL';
+        wrongScope = 'ALL';
+        expandedWrongCards = Object.create(null);
         archiveResultEl.hidden = true;
         closeDetailPanel();
         return Promise.all([loadSessionsList(), refreshStorageStats()]);

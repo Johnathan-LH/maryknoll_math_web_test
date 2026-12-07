@@ -193,6 +193,8 @@ var CLTStats = (function () {
       var finalCorrect = 0;
       var firstCorrect = 0;
       var wrongOnly = 0;
+      var wrongStudentCount = 0;
+      var wrongAttemptTotal = 0;
       var distMap = Object.create(null);
       for (var r = 0; r < rows.length; r++) {
         var c = rows[r].cells[qId];
@@ -202,17 +204,26 @@ var CLTStats = (function () {
           else wrongOnly += 1;
           if (c.data.firstCorrect) firstCorrect += 1;
 
+          var pId = rows[r].participant.participant_id;
+          var hadWrongAttempt = false;
           var studentSeenAns = Object.create(null);
           var atts = c.data.attempts || [];
           for (var ai = 0; ai < atts.length; ai++) {
             var aRec = atts[ai];
-            var ansKey = String(aRec.answer === undefined || aRec.answer === null ? '' : aRec.answer);
+            var ansKey = String(aRec.answer === undefined || aRec.answer === null ? '' : aRec.answer).replace(/^\s+|\s+$/g, '');
+            if (!aRec.correct) {
+              hadWrongAttempt = true;
+              wrongAttemptTotal += 1;
+            }
             if (!distMap[ansKey]) {
               distMap[ansKey] = {
                 answer: ansKey,
                 correct: Boolean(aRec.correct),
                 studentCount: 0,
-                attemptCount: 0
+                currentStudentCount: 0,
+                attemptCount: 0,
+                participantIds: [],
+                currentParticipantIds: []
               };
             }
             if (aRec.correct) distMap[ansKey].correct = true;
@@ -220,6 +231,17 @@ var CLTStats = (function () {
             if (!studentSeenAns[ansKey]) {
               studentSeenAns[ansKey] = true;
               distMap[ansKey].studentCount += 1;
+              distMap[ansKey].participantIds.push(pId);
+            }
+          }
+          if (hadWrongAttempt) {
+            wrongStudentCount += 1;
+          }
+          if (!c.data.finalCorrect && atts.length > 0) {
+            var latestKey = String(c.data.latestAnswer === undefined || c.data.latestAnswer === null ? '' : c.data.latestAnswer).replace(/^\s+|\s+$/g, '');
+            if (distMap[latestKey] && !distMap[latestKey].correct) {
+              distMap[latestKey].currentStudentCount += 1;
+              distMap[latestKey].currentParticipantIds.push(pId);
             }
           }
         }
@@ -231,20 +253,34 @@ var CLTStats = (function () {
       }
       answerDistribution.sort(function (a, b) {
         if (b.studentCount !== a.studentCount) return b.studentCount - a.studentCount;
+        if (b.currentStudentCount !== a.currentStudentCount) return b.currentStudentCount - a.currentStudentCount;
         if (b.attemptCount !== a.attemptCount) return b.attemptCount - a.attemptCount;
         return String(a.answer).localeCompare(String(b.answer));
       });
-      var topWrongAnswer = null;
-      for (var di = 0; di < answerDistribution.length; di++) {
-        if (!answerDistribution[di].correct) {
-          topWrongAnswer = {
-            answer: answerDistribution[di].answer,
-            studentCount: answerDistribution[di].studentCount,
-            attemptCount: answerDistribution[di].attemptCount
-          };
-          break;
+      var wrongDistribution = [];
+      for (var wdi = 0; wdi < answerDistribution.length; wdi++) {
+        var wdItem = answerDistribution[wdi];
+        if (!wdItem.correct) {
+          wrongDistribution.push({
+            answer: wdItem.answer,
+            studentCount: wdItem.studentCount,
+            currentStudentCount: wdItem.currentStudentCount,
+            attemptCount: wdItem.attemptCount,
+            participantIds: wdItem.participantIds.slice(),
+            currentParticipantIds: wdItem.currentParticipantIds.slice(),
+            shareOfAttempted: attempted > 0 ? (wdItem.studentCount / attempted) : 0,
+            shareOfWrong: wrongStudentCount > 0 ? (wdItem.studentCount / wrongStudentCount) : 0
+          });
         }
       }
+      var topWrongAnswers = wrongDistribution.slice(0, 3);
+      var otherWrongAnswerCount = Math.max(0, wrongDistribution.length - 3);
+      var topWrongAnswer = wrongDistribution.length > 0 ? {
+        answer: wrongDistribution[0].answer,
+        studentCount: wrongDistribution[0].studentCount,
+        currentStudentCount: wrongDistribution[0].currentStudentCount,
+        attemptCount: wrongDistribution[0].attemptCount
+      } : null;
 
       var wrongOrRetry = attempted - firstCorrect;
       var qStat = {
@@ -253,9 +289,14 @@ var CLTStats = (function () {
         finalCorrectCount: finalCorrect,
         firstCorrectCount: firstCorrect,
         wrongOnlyCount: wrongOnly,
+        wrongStudentCount: wrongStudentCount,
+        wrongAttemptTotal: wrongAttemptTotal,
         correctRate: attempted > 0 ? (finalCorrect / attempted) : null,
         firstTryRate: attempted > 0 ? (firstCorrect / attempted) : null,
         answerDistribution: answerDistribution,
+        wrongDistribution: wrongDistribution,
+        topWrongAnswers: topWrongAnswers,
+        otherWrongAnswerCount: otherWrongAnswerCount,
         topWrongAnswer: topWrongAnswer
       };
       questionStats.push(qStat);
@@ -342,11 +383,111 @@ var CLTStats = (function () {
     return '\uFEFF' + lines.join('\r\n');
   }
 
+  function summarizeQuestionWrongAnswers(qStat, qMeta, opts) {
+    opts = opts || {};
+    var mode = opts.mode === 'CURRENT_WRONG' ? 'CURRENT_WRONG' : 'ALL_WRONG';
+    var limit = typeof opts.limit === 'number' && opts.limit > 0 ? opts.limit : 3;
+    var rawDist = (qStat && qStat.wrongDistribution) || [];
+    var filtered = [];
+    for (var i = 0; i < rawDist.length; i++) {
+      var item = rawDist[i];
+      if (mode === 'CURRENT_WRONG') {
+        if (item.currentStudentCount > 0) filtered.push(item);
+      } else {
+        filtered.push(item);
+      }
+    }
+    if (mode === 'CURRENT_WRONG') {
+      filtered.sort(function (a, b) {
+        if (b.currentStudentCount !== a.currentStudentCount) return b.currentStudentCount - a.currentStudentCount;
+        if (b.studentCount !== a.studentCount) return b.studentCount - a.studentCount;
+        if (b.attemptCount !== a.attemptCount) return b.attemptCount - a.attemptCount;
+        return String(a.answer).localeCompare(String(b.answer));
+      });
+    }
+    var attemptedCount = (qStat && qStat.attemptedCount) || 0;
+    var mapped = [];
+    for (var j = 0; j < filtered.length; j++) {
+      var entry = filtered[j];
+      var count = mode === 'CURRENT_WRONG' ? entry.currentStudentCount : entry.studentCount;
+      var pIds = mode === 'CURRENT_WRONG' ? (entry.currentParticipantIds || []) : (entry.participantIds || []);
+      mapped.push({
+        raw: entry.answer,
+        label: formatAnswerDisplay(entry.answer, qMeta),
+        count: count,
+        studentCount: entry.studentCount,
+        currentStudentCount: entry.currentStudentCount,
+        attemptCount: entry.attemptCount,
+        pctOfAttempted: attemptedCount > 0 ? Math.round((count / attemptedCount) * 100) : 0,
+        participantIds: pIds.slice()
+      });
+    }
+    var items = mapped.slice(0, limit);
+    var remainingItems = mapped.slice(limit);
+    var wrongCount = mode === 'CURRENT_WRONG' ? ((qStat && qStat.wrongOnlyCount) || 0) : ((qStat && qStat.wrongStudentCount) || 0);
+    return {
+      questionId: qStat ? qStat.questionId : '',
+      questionText: (qMeta && qMeta.text) || '',
+      standardAnswer: formatCorrectAnswer(qMeta),
+      attemptedCount: attemptedCount,
+      wrongStudentCount: wrongCount,
+      everWrongCount: (qStat && qStat.wrongStudentCount) || 0,
+      currentWrongCount: (qStat && qStat.wrongOnlyCount) || 0,
+      totalDistinctWrong: mapped.length,
+      items: items,
+      remainingItems: remainingItems,
+      remainingDistinctCount: remainingItems.length
+    };
+  }
+
+  function buildWrongSummaryText(stats, qMetaMap, opts) {
+    opts = opts || {};
+    if (!stats || !Array.isArray(stats.questionStats)) return '';
+    var qMetaById = qMetaMap || {};
+    var filterSet = null;
+    if (Array.isArray(opts.questionIds)) {
+      filterSet = Object.create(null);
+      for (var fi = 0; fi < opts.questionIds.length; fi++) {
+        filterSet[opts.questionIds[fi]] = true;
+      }
+    }
+    var lines = [];
+    for (var i = 0; i < stats.questionStats.length; i++) {
+      var qSt = stats.questionStats[i];
+      if (opts.questionId && qSt.questionId !== opts.questionId) continue;
+      if (filterSet && !filterSet[qSt.questionId]) continue;
+      var summary = summarizeQuestionWrongAnswers(qSt, qMetaById[qSt.questionId], {
+        mode: opts.mode,
+        limit: opts.limit
+      });
+      if (summary.items.length === 0) continue;
+
+      var parts = ['【' + summary.questionId + '】' + (summary.questionText || '')];
+      parts.push('錯答：' + summary.wrongStudentCount + '/' + summary.attemptedCount + ' 人');
+      if (!opts.hideStandardAnswer) {
+        parts.push('標準答案：' + summary.standardAnswer);
+      }
+      var itemTexts = [];
+      for (var k = 0; k < summary.items.length; k++) {
+        itemTexts.push((k + 1) + '. ' + summary.items[k].label + '（' + summary.items[k].count + ' 人）');
+      }
+      var wrongStr = '常見錯答：' + itemTexts.join('、');
+      if (summary.remainingDistinctCount > 0) {
+        wrongStr += '（另有 ' + summary.remainingDistinctCount + ' 種錯答）';
+      }
+      parts.push(wrongStr);
+      lines.push(parts.join('｜'));
+    }
+    return lines.join('\n');
+  }
+
   return {
     buildQuestionMetaMap: buildQuestionMetaMap,
     formatAnswerDisplay: formatAnswerDisplay,
     formatCorrectAnswer: formatCorrectAnswer,
     computeDashboardStats: computeDashboardStats,
+    summarizeQuestionWrongAnswers: summarizeQuestionWrongAnswers,
+    buildWrongSummaryText: buildWrongSummaryText,
     escapeCsvCell: escapeCsvCell,
     buildSessionCsv: buildSessionCsv
   };

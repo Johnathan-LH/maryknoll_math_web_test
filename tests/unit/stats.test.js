@@ -109,3 +109,90 @@ test('answer formatting, option distribution, topWrongAnswer, and readable CSV e
   assert.ok(csvReadable.includes('y − k'));
   assert.ok(csvReadable.includes('y + k'));
 });
+
+test('per-question wrong answer distribution, topWrongAnswers, summarizeQuestionWrongAnswers, and buildWrongSummaryText', () => {
+  const activities = require('../../activities/registry.json');
+  const circle = activities.find((a) => a.id === 'MATH-CIRCLE-001');
+  const metaMap = CLTStats.buildQuestionMetaMap(circle);
+
+  const participants = [
+    { participant_id: 'P1', student_identifier: '2A01', last_seen_at: '2026-12-06T14:09:55.000+08:00', last_acknowledged_state_version: 1 },
+    { participant_id: 'P2', student_identifier: '2A02', last_seen_at: '2026-12-06T14:09:55.000+08:00', last_acknowledged_state_version: 1 },
+    { participant_id: 'P3', student_identifier: '2A03', last_seen_at: '2026-12-06T14:09:55.000+08:00', last_acknowledged_state_version: 1 },
+    { participant_id: 'P4', student_identifier: '2A04', last_seen_at: '2026-12-06T14:09:55.000+08:00', last_acknowledged_state_version: 1 },
+    { participant_id: 'P5', student_identifier: '2A05', last_seen_at: '2026-12-06T14:09:55.000+08:00', last_acknowledged_state_version: 1 },
+    { participant_id: 'P6', student_identifier: '2A06', last_seen_at: '2026-12-06T14:09:55.000+08:00', last_acknowledged_state_version: 1 }
+  ];
+
+  // Question A5 standard answer: (0,0),r=3
+  // 4 distinct wrong answers:
+  //   (0,0),r=9 -> P1 (twice then corrected), P2 (stays wrong), P3 (stays wrong) => 3 students, 2 current, 4 attempts
+  //   (0,0),r=6 -> P4 (stays wrong with whitespace), P5 (stays wrong) => 2 students, 2 current, 2 attempts
+  //   (0,0),r=1 -> P6 (wrong attempt 1, then switches to (0,0),r=2) => 1 student, 0 current
+  //   (0,0),r=2 -> P6 (stays wrong) => 1 student, 1 current
+  const answers = [
+    { participant_id: 'P1', question_id: 'A5', answer: '(0,0),r=9', correct: false, attempt: 1, server_timestamp: '2026-12-06T14:08:00.000+08:00' },
+    { participant_id: 'P1', question_id: 'A5', answer: '(0,0),r=9', correct: false, attempt: 2, server_timestamp: '2026-12-06T14:08:05.000+08:00' },
+    { participant_id: 'P1', question_id: 'A5', answer: '(0,0),r=3', correct: true, attempt: 3, server_timestamp: '2026-12-06T14:08:10.000+08:00' },
+    { participant_id: 'P2', question_id: 'A5', answer: '(0,0),r=9', correct: false, attempt: 1, server_timestamp: '2026-12-06T14:08:12.000+08:00' },
+    { participant_id: 'P3', question_id: 'A5', answer: '(0,0),r=9', correct: false, attempt: 1, server_timestamp: '2026-12-06T14:08:14.000+08:00' },
+    { participant_id: 'P4', question_id: 'A5', answer: ' (0,0),r=6 ', correct: false, attempt: 1, server_timestamp: '2026-12-06T14:08:16.000+08:00' },
+    { participant_id: 'P5', question_id: 'A5', answer: '(0,0),r=6', correct: false, attempt: 1, server_timestamp: '2026-12-06T14:08:18.000+08:00' },
+    { participant_id: 'P6', question_id: 'A5', answer: '(0,0),r=1', correct: false, attempt: 1, server_timestamp: '2026-12-06T14:08:20.000+08:00' },
+    { participant_id: 'P6', question_id: 'A5', answer: '(0,0),r=2', correct: false, attempt: 2, server_timestamp: '2026-12-06T14:08:22.000+08:00' },
+    // Question A1 all correct (should not appear in wrong summary)
+    { participant_id: 'P1', question_id: 'A1', answer: 'r', correct: true, attempt: 1, server_timestamp: '2026-12-06T14:07:00.000+08:00' }
+  ];
+
+  const stats = CLTStats.computeDashboardStats({
+    participants,
+    answers,
+    state: { stateVersion: 1, sections: { A: 'OPEN' } },
+    questionIds: ['A1', 'A5'],
+    nowMs: Date.parse('2026-12-06T14:10:00.000+08:00')
+  });
+
+  const a5 = stats.questionStats.find((q) => q.questionId === 'A5');
+  assert.equal(a5.wrongStudentCount, 6);
+  assert.equal(a5.wrongOnlyCount, 5);
+  assert.equal(a5.wrongAttemptTotal, 8);
+  assert.equal(a5.topWrongAnswers.length, 3);
+  assert.equal(a5.otherWrongAnswerCount, 1);
+  assert.equal(a5.topWrongAnswers[0].answer, '(0,0),r=9');
+  assert.equal(a5.topWrongAnswers[0].studentCount, 3);
+  assert.equal(a5.topWrongAnswers[0].currentStudentCount, 2);
+  assert.equal(a5.topWrongAnswers[0].attemptCount, 4);
+  assert.equal(a5.topWrongAnswers[1].answer, '(0,0),r=6');
+  assert.equal(a5.topWrongAnswers[1].studentCount, 2);
+
+  // Invariant: sum of currentStudentCount across wrongDistribution equals wrongOnlyCount
+  const currentSum = a5.wrongDistribution.reduce((acc, d) => acc + d.currentStudentCount, 0);
+  assert.equal(currentSum, a5.wrongOnlyCount);
+
+  // ALL_WRONG mode
+  const allSummary = CLTStats.summarizeQuestionWrongAnswers(a5, metaMap.A5, { mode: 'ALL_WRONG', limit: 3 });
+  assert.equal(allSummary.wrongStudentCount, 6);
+  assert.equal(allSummary.items.length, 3);
+  assert.equal(allSummary.remainingDistinctCount, 1);
+  assert.equal(allSummary.items[0].label, '圓心 (0, 0)，r = 9');
+  assert.equal(allSummary.items[0].count, 3);
+
+  // CURRENT_WRONG mode excludes (0,0),r=1 which had 0 current students
+  const curSummary = CLTStats.summarizeQuestionWrongAnswers(a5, metaMap.A5, { mode: 'CURRENT_WRONG', limit: 3 });
+  assert.equal(curSummary.wrongStudentCount, 5);
+  assert.equal(curSummary.totalDistinctWrong, 3);
+  assert.equal(curSummary.remainingDistinctCount, 0);
+  assert.equal(curSummary.items[0].count, 2);
+
+  // Text summary formatting (default vs hideStandardAnswer)
+  const fullText = CLTStats.buildWrongSummaryText(stats, metaMap, { mode: 'ALL_WRONG' });
+  assert.ok(fullText.includes('【A5】'));
+  assert.ok(!fullText.includes('【A1】'));
+  assert.ok(fullText.includes('標準答案：圓心 (0, 0)，半徑 r = 3'));
+  assert.ok(fullText.includes('1. 圓心 (0, 0)，r = 9（3 人）'));
+  assert.ok(fullText.includes('另有 1 種錯答'));
+
+  const hiddenAnsText = CLTStats.buildWrongSummaryText(stats, metaMap, { questionId: 'A5', hideStandardAnswer: true });
+  assert.ok(hiddenAnsText.includes('【A5】'));
+  assert.ok(!hiddenAnsText.includes('標準答案：'));
+});

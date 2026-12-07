@@ -223,4 +223,94 @@ test.describe('Circle Equations Activity E2E', () => {
     expect(local404s).toEqual([]);
     await context.close();
   });
+
+  test('Per-question wrong-answer summary: live top-wrong cards, mode switch, hide standard answer, matrix header cue, and anonymous safety', async ({ browser }) => {
+    const context = await browser.newContext();
+    const teacher = await context.newPage();
+    const code = await createCircleSession(teacher, '2A');
+
+    const { page: s1, pageErrors: err1, local404s: r404_1 } = await joinCircleStudent(context, code, '01');
+    const { page: s2, pageErrors: err2, local404s: r404_2 } = await joinCircleStudent(context, code, '02');
+    const { page: s3, pageErrors: err3, local404s: r404_3 } = await joinCircleStudent(context, code, '03');
+
+    for (const sp of [s1, s2, s3]) {
+      await sp.click('button.sec-tab[data-section-id="A"]');
+      await expect(sp.locator('#standard')).toBeVisible();
+    }
+
+    // s1: A3 wrong (y + k) then fixed (y − k)
+    const s1q3 = s1.locator('.rounded-xl', { hasText: '3. 鉛垂邊 QP 的長是？' });
+    await s1q3.getByRole('radio', { name: 'y + k' }).click();
+    await s1q3.getByRole('button', { name: '檢查' }).click();
+    await expect(s1q3).toContainText('還不是');
+    await s1q3.getByRole('radio', { name: 'y − k' }).click();
+    await s1q3.getByRole('button', { name: '檢查' }).click();
+    await expect(s1q3).toContainText('正確。');
+
+    // s2: A3 wrong (y + k) and stays wrong
+    const s2q3 = s2.locator('.rounded-xl', { hasText: '3. 鉛垂邊 QP 的長是？' });
+    await s2q3.getByRole('radio', { name: 'y + k' }).click();
+    await s2q3.getByRole('button', { name: '檢查' }).click();
+    await expect(s2q3).toContainText('還不是');
+
+    // s3: A3 wrong (x − h) and stays wrong; A1 wrong (直徑) and stays wrong
+    const s3q3 = s3.locator('.rounded-xl', { hasText: '3. 鉛垂邊 QP 的長是？' });
+    await s3q3.getByRole('radio', { name: 'x − h' }).click();
+    await s3q3.getByRole('button', { name: '檢查' }).click();
+    await expect(s3q3).toContainText('還不是');
+
+    const s3q1 = s3.locator('.rounded-xl', { hasText: '1. 虛線 GP 是？' });
+    await s3q1.getByRole('radio', { name: '直徑' }).click();
+    await s3q1.getByRole('button', { name: '檢查' }).click();
+    await expect(s3q1).toContainText('還不是');
+
+    // Wait for matrix & live wrong summary without clicking any cell or question header
+    await expect(teacher.locator('#matrix-body tr')).toHaveCount(3, { timeout: 10000 });
+    await expect(teacher.locator('#matrix-head .q-wrong-btn[data-qid="A3"]')).toHaveText('y + k (2)', { timeout: 10000 });
+
+    const summarySection = teacher.locator('#area-wrong-summary');
+    const a3Card = summarySection.locator('.wrong-card[data-wrong-qid="A3"]');
+    const a1Card = summarySection.locator('.wrong-card[data-wrong-qid="A1"]');
+    await expect(a3Card).toBeVisible({ timeout: 10000 });
+    await expect(a1Card).toBeVisible({ timeout: 10000 });
+
+    // Default MOST_WRONG sort puts A3 (3 wrong) before A1 (1 wrong)
+    const firstCardQid = await summarySection.locator('.wrong-card').first().getAttribute('data-wrong-qid');
+    expect(firstCardQid).toBe('A3');
+
+    await expect(a3Card).toContainText('#1y + k');
+    await expect(a3Card).toContainText('2 人');
+    await expect(a3Card).toContainText('#2x − h');
+    await expect(a3Card).toContainText('1 人');
+    await expect(a3Card).toContainText('標準答案：y − k');
+
+    // Switch to CURRENT_WRONG mode: s1 already fixed A3, so y + k drops from 2 人 to 1 人
+    await teacher.click('#wrong-mode-bar button[data-wrong-mode="CURRENT_WRONG"]');
+    await expect(a3Card).toContainText('2/3 人仍錯');
+    await expect(a3Card.locator('.wrong-rank-item').first()).toContainText('1 人');
+
+    // Toggle hide standard answer
+    await teacher.click('#toggle-hide-ans-btn');
+    await expect(a3Card).not.toContainText('標準答案：');
+    await teacher.click('#toggle-hide-ans-btn');
+    await expect(a3Card).toContainText('標準答案：y − k');
+
+    // Anonymous mode masks student identifiers in both text and tooltips inside wrong summary
+    await teacher.click('#toggle-anon-btn');
+    const summaryCheck = await summarySection.evaluate((el) => {
+      const titles = Array.from(el.querySelectorAll('[title]')).map((n) => n.getAttribute('title') || '');
+      return { text: el.textContent || '', titles: titles.join('\n') };
+    });
+    expect(summaryCheck.text).not.toMatch(/2A0[123]/);
+    expect(summaryCheck.titles).not.toMatch(/2A0[123]/);
+    expect(summaryCheck.titles).toContain('學生 #');
+
+    // Area D lists top wrong answers for A3
+    await expect(teacher.locator('#question-stats-body')).toContainText('y + k（2 人）');
+    await expect(teacher.locator('#question-stats-body')).toContainText('x − h（1 人）');
+
+    expect([...err1, ...err2, ...err3]).toEqual([]);
+    expect([...r404_1, ...r404_2, ...r404_3]).toEqual([]);
+    await context.close();
+  });
 });
