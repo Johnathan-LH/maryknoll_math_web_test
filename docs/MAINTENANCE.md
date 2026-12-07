@@ -49,6 +49,7 @@
 ### Recipe 2：修改批改邏輯或支援非數字答案（如分數、選擇題、文字）
 
 - **純前端調整**：`activities/math-demo.js` 的 `isNumericAnswerCorrect()` 目前只接受數字；若某個自訂 HTML 活動需要選擇題或分數（如 `"3/4"`、`"(2, 5)"`），該活動可直接自訂評分並將選項／字串傳給 `Classroom.recordAnswer({ ..., answer: '3/4', correct: true/false })`。
+- **可讀選項／答案翻譯（無需改 GAS）**：若活動提交的是選擇題代碼（如 `"std"`、`"diff"`）或多欄位編碼字串（如 `"(2,-5),r=4"`），在 [`activities/registry.json`](../activities/registry.json) 為該題補齊 `answerLabel`（標準答案可讀文字）及完整 `options` 對照表（涵蓋所有正確與錯誤選項，key 與 `recordAnswer({ answer })` 一致），[`teacher/stats.js`](../teacher/stats.js)（`CLTStats.formatAnswerDisplay` / `formatCorrectAnswer`）即會在教師 Dashboard 詳細面板、區域 D「最常見錯答」及匯出 CSV 中自動顯示可讀文字。
 - **後端欄位上限**：`backend/shared/common.js` `validateAnswerRecord()` 限制 `answer` 長度 `1–40` 字元；`escapeFormula()` 會自動對公式字元前綴加上 `'` 以防 Sheets／CSV 注入，且純數字（含 `-3`）保留原樣。若未來需要伺服器端批改（防學生在 DevTools 偽造 `correct: true`），須在 `CLTStudentCore` 加入活動答案表驗證。
 
 ### Recipe 3：調整輪詢頻率、離線逾時或配額降級
@@ -108,3 +109,4 @@
 4. **1000 ms 頻率限制與 SDK 1150 ms 節流**：`student-core.js` 對同一 `participant_id` 的 `sync` 與 `getOwnProgress` 設有 `< 1000 ms` 頻率限制。`sdk/classroom-tracker.js` 的 `ackTimer`、`answerTimer` 與 `rerun` 已保持 `>= 1150 ms` 間隔，切勿縮短至 `< 1050 ms`。
 5. **GAS 跨檔案載入順序未定義**：`backend/shared/*.js` 嚴禁在檔案最外層存取其他檔案的全域變數（一律透過 `getCommon()` 等函式於呼叫時解析）。
 6. **`tok:` 快取不可續期**：為確保教師按下「重設裝置（`releaseStudent`）」後舊裝置必在 15 秒內失效，`processSync` 不可延長 `'tok:'` 快取壽命。
+7. **GitHub Pages `registry.json` 發佈時間差（1–3 分鐘）**：[`teacher/dashboard.js`](../teacher/dashboard.js) 的 `loadActivityRegistry()` 會在開啟及按「手動刷新」時抓取 `studentSiteBase + '/activities/registry.json'`。每次 `git push` 後，GitHub Pages CDN 通常需約 **1–3 分鐘**才會發佈新版；在此期間開啟 Dashboard 可能會暫時讀到舊版 `registry.json`（導致新教材尚未出現，或選項仍顯示原始代碼如 `std`／`diff`）。此時無需重貼 GAS，等待 1–3 分鐘後按右上角「手動刷新」即可更新。

@@ -4,7 +4,7 @@
 
 ---
 
-## 一、5 條必須遵守的兼容規則
+## 一、6 條必須遵守的兼容規則
 
 1. **檔案位置與共用腳本**：新教材 HTML 放於 `activities/` 資料夾內（例如 `activities/ch3-eq.html`），必須引入：
    - `../assets/common.css`
@@ -17,6 +17,10 @@
 5. **遵守鎖定與全班暫停狀態**：
    - 對每個 Section 的題目容器呼叫 `Classroom.bindSection(sectionId, containerEl)`。
    - 在 `Classroom.onStateChange(...)` 中檢查 `Classroom.canInteract(sectionId)`，為 `false` 時必須禁用所有自訂按鈕、畫布或輸入元件，且不得提供繞過暫停／鎖定遮罩的按鈕。
+6. **可讀答案與選項對照（`answerLabel` 與 `options`，必填於選擇題與代碼式作答）**：
+   - 教師 Dashboard（「全班答案／選項分布」、「學生作答紀錄」、「最常見錯答」）與匯出 CSV 會依 `activities/registry.json` 將 `Classroom.recordAnswer({ answer })` 的原始值翻譯成老師看得懂的文字。
+   - **選擇題／判斷題**：若提交的是選項代碼（例如 `"std"`、`"diff"`、`"A"`、`"yes-h"`），**必須**同時填寫 `answerLabel`（標準答案可讀文字）與完整的 `options` 物件，涵蓋**正確選項及每一個錯誤干擾選項**；`options` 的 key 必須與 `recordAnswer({ answer })` 傳出的字串**完全一致（區分大小寫）**。
+   - **多欄位填空題／非數字答案**：例如坐標、半徑、切線方程等，須填寫 `answerLabel`（`teacher/stats.js` 內建支援 `(h,k),r=R`、`(h,k),r2=R2`、`y=a,b` 與 `_` 轉為「未填」的可讀轉換）；其他自訂題型建議直接在 `recordAnswer({ answer })` 傳送簡潔可讀字串（1–40 字元，非純數字時避免以 `=`、`+`、`-`、`@` 開頭，以免觸發試算表公式轉義）。
 
 ---
 
@@ -84,7 +88,7 @@
    }
    ```
    並於輸入變動時呼叫 `Classroom.saveDraft(questionId, value)` 保存未提交草稿。
-7. 在 [`activities/registry.json`](../activities/registry.json) 登記這份新教材，讓首頁 `index.html` 與教師 Dashboard 下拉選單自動顯示該教材與其題號矩陣。
+7. 在 [`activities/registry.json`](../activities/registry.json) 登記這份新教材，讓首頁 `index.html` 與教師 Dashboard 下拉選單自動顯示該教材與其題號矩陣；若教材包含選擇題或代碼式作答，**務必填寫 `answerLabel` 及完整的 `options` 對照表**（包含所有正確與錯誤選項）。
 
 ---
 
@@ -96,7 +100,7 @@
 2. **改用相對路徑**：將站內資源引用（例如 `/refs/...`）改為 `./refs/...`，確保部署於 GitHub Pages 子路徑（`/maryknoll_math_web_test/`）時不會 404。
 3. **Vite 單檔輸出並預載 SDK 腳本**：在 `vite.config.ts` 使用 `vite-plugin-singlefile`（`base: './'`，`outDir: '../../activities'`），並透過 `transformIndexHtml` 在 `<script type="module">` 之前注入 7 個共用 `<script>`（`../assets/config.js`、`data-demo-only="true"` 後端腳本與 `../sdk/classroom-tracker.js`），確保 `window.Classroom` 在 React 掛載前就緒。
 4. **React 19 與 `Classroom.bindSection()` 安全雙層包裝**：由於 `bindSection(sectionId, el)` 會搬移容器子節點並切換 `hidden`，在 React 中務必讓外層 `ref` 容器永久掛載（外層 `#work-area` 用 `hidden={!identity}` 控制顯示），並在 `ref` 內包兩層 `<div>`（第二層才放 `key={sessionKey}` 重設作答狀態），避免 React 19 DOM reconciliation 衝突（範例見 `sources/circle-eq/src/components/course/course.tsx` 的 `SdkSectionGate`）。
-5. **打包與驗證**：先執行專屬建置指令（例如 `npm run build:circle`）產出 `activities/<slug>.html`，再跑下方「上線前必跑驗證」。
+5. **打包與驗證**：在 [`activities/registry.json`](../activities/registry.json) 為所有 `ChoiceQuestion`／選項代碼補齊 `answerLabel` 與完整 `options` 對照表（確保每個選項 `id` 與 `recordAnswer({ answer })` 一致），然後先執行專屬建置指令（例如 `npm run build:circle`）產出 `activities/<slug>.html`，再跑下方「上線前必跑驗證」。
 
 ---
 
@@ -114,32 +118,48 @@
 {
   "id": "MATH-CH3-001",
   "version": "0.1.0",
-  "title": "中二線性方程互動練習",
-  "description": "一元一次方程基礎與應用（共 4 題）",
+  "title": "中二線性方程與圓方程練習",
+  "description": "示範純數字題、選擇題（含 options 對照）與多欄位答案（含 answerLabel）",
   "url": "activities/ch3-eq.html",
   "gasPage": "math-demo",
   "sections": [
     {
       "id": "A",
-      "title": "Section A：基礎練習",
+      "title": "Section A：基礎與選擇題",
       "questions": [
         { "id": "A1", "text": "1. 2x + 1 = 9，求 x。", "answer": 4 },
-        { "id": "A2", "text": "2. 3x − 5 = 10，求 x。", "answer": 5 }
+        {
+          "id": "A2",
+          "text": "2. 畢氏定理標準式是？",
+          "answer": "std",
+          "answerLabel": "(x − h)² + (y − k)² = r²",
+          "options": {
+            "std": "(x − h)² + (y − k)² = r²",
+            "nor": "(x − h)² + (y − k)² = r",
+            "diff": "(x − h)² − (y − k)² = r²"
+          }
+        }
       ]
     },
     {
       "id": "B",
-      "title": "Section B：進階挑戰",
+      "title": "Section B：多欄位坐標與半徑",
       "questions": [
-        { "id": "B1", "text": "1. 4(x − 1) = 12，求 x。", "answer": 4 },
-        { "id": "B2", "text": "2. x/2 + 3 = 7，求 x。", "answer": 8 }
+        {
+          "id": "B1",
+          "text": "1. 圓心 (2, −5)，半徑 4",
+          "answer": "(2,-5),r=4",
+          "answerLabel": "圓心 (2, −5)，半徑 r = 4"
+        }
       ]
     }
   ]
 }
 ```
 
-> 註：若活動為非數字或開放式自評題，`questions[].answer` 亦可填寫字串（例如 `"B"` 或 `"3/4"`，長度 1–40 字元）。
+> 註：
+> - 純數字題只需填 `answer`（數字）；非數字或開放式自評題的 `questions[].answer` 需為 1–40 字元字串。
+> - 只要 `recordAnswer({ answer })` 傳出的是**選項代碼**（如 `"std"`、`"diff"`）或**編碼格式字串**（如 `"(2,-5),r=4"`），就應填寫 `answerLabel`；**選擇題更必須補齊包含全部正確與錯誤選項的 `options` 對照表**，否則教師 Dashboard 只能看到原始代碼。`tests/unit/registry.test.js` 會自動驗證 `answerLabel`（非空字串）與 `options`（物件且各 key/value 為非空字串）的格式。
 
 ---
 
@@ -154,7 +174,7 @@ npm run test:unit
 ```
 
 1. `npm run build:gas` 會自動依 `activities/registry.json` 同步產生 `activities/registry.js` 及 `backend/dist/`。
-2. `npm run test:unit` 內含 [`tests/unit/registry.test.js`](../tests/unit/registry.test.js)，會自動驗證 `registry.json` 欄位格式、題號規則及對應 `activities/*.html` 檔案確實存在。
+2. `npm run test:unit` 內含 [`tests/unit/registry.test.js`](../tests/unit/registry.test.js)，會自動驗證 `registry.json` 欄位格式（包含 `answerLabel` 與 `options` 結構）、題號規則及對應 `activities/*.html` 檔案確實存在。
 3. （若有修改 SDK 或自訂互動 UI，建議加跑 `npx playwright test tests/e2e/classroom.spec.mjs` 或啟動 `npm run serve` 在瀏覽器實測加入、鎖定、暫停與提交。）
 4. 確認無誤後推送至 GitHub Pages（**無需開啟 Google Apps Script**）：
    ```powershell
@@ -162,7 +182,8 @@ npm run test:unit
    git commit -m "Add/update activity <activityId>"
    git push origin main
    ```
-5. 約 1 分鐘後，學生打開 GitHub Pages 首頁即會自動出現新教材卡片；教師在已部署的 GAS Dashboard 按一下 **「手動刷新」**（或重新開啟），建立課堂下拉選單即自動出現新教材！
+5. 約 **1–3 分鐘**待 GitHub Pages 完成發佈後，學生打開首頁即會自動出現新教材卡片；教師在已部署的 GAS Dashboard 按一下 **「手動刷新」**（或重新整理網頁），建立課堂下拉選單與題目選項翻譯即會自動更新。
+   > 提示：若剛 `git push` 完立即開啟 Dashboard 而發現選項仍顯示原始代碼（例如 `std`／`diff`），通常只是 GitHub Pages CDN 尚未完成更新；等待 1–3 分鐘後再按右上角 **「手動刷新」**（或 F5 重整）即可讀取最新 `registry.json`，無需重新部署 GAS。
 
 ---
 
@@ -172,5 +193,5 @@ npm run test:unit
 
 ```text
 請先閱讀 classroom-live-tracker-poc/AGENTS.md 和 classroom-live-tracker-poc/docs/ADD-OR-REPLACE-ACTIVITY.md，
-依照裡面的標準流程將這份新的 HTML 教學活動接入 SDK、更新 activities/registry.json、執行測試驗證，並推送至 GitHub Pages。
+依照裡面的標準流程將這份新的 HTML 教學活動接入 SDK、更新 activities/registry.json（所有選擇題與非純數字題目必須補齊 answerLabel 及包含所有正確與錯誤選項的完整 options 對照表）、執行測試驗證，並推送至 GitHub Pages。
 ```
