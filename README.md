@@ -2,6 +2,23 @@
 
 香港中學數學及 ICT 教師實時課堂控制與學習追蹤系統 Proof of Concept。
 
+---
+
+## 正式上線網址（課堂直接使用，無需啟動本機伺服器）
+
+本系統已正式託管於 **GitHub Pages + Google Apps Script + 私人 Google Sheets**，平常上課**不需要**開啟本機電腦或執行任何指令，直接瀏覽以下網址即可：
+
+- **系統統一入口（老師與學生共用）**：https://johnathan-lh.github.io/maryknoll_math_web_test/
+  - **老師上課**：打開上述入口頁 → 點綠色按鈕 **「開啟正式教師 Dashboard（Google Sheets）」**（只限已授權教師 Google 帳戶進入）→ 建立課堂取得 6 位數代碼。
+  - **學生上課**：手機／平板／電腦打開同一個入口頁 → 點選教材 → 輸入 6 位數代碼、班別與學號即可作答。
+- **常用教材直達連結**：
+  - 主測試教材（9 題）：https://johnathan-lh.github.io/maryknoll_math_web_test/activities/math-demo.html
+  - 第二教材（2 題）：https://johnathan-lh.github.io/maryknoll_math_web_test/activities/second-demo.html
+  - GAS 跨網域連通性測試：https://johnathan-lh.github.io/maryknoll_math_web_test/tests/connectivity.html
+- **查看 Google Sheets 資料庫紀錄**：打開你的私人 Google Sheets 後，請切換至底部這 **5 個工作表分頁** 查看即時紀錄（不要停在空白的 `Sheet1`）：`Sessions`、`Participants`、`Answers`、`ClassroomState`、`ControlLogs`。
+
+---
+
 ## 專案特色
 
 - **HK$0 額外營運成本架構**：HTML5 + CSS3 + Vanilla JS（GitHub Pages）+ Google Apps Script + 私人 Google Sheets。不使用 Firebase、Supabase、付費資料庫或付費 AI API。
