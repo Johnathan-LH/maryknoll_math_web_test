@@ -53,8 +53,8 @@
 
 ### Recipe 3：調整輪詢頻率、離線逾時或配額降級
 
-- 學生輪詢預設在活動呼叫 `Classroom.init({ controlPollInterval: 5000, answerSyncInterval: 10000, controlStaleMs: 15000 })` 設定。
-- 伺服器端亦可動態調控：`CLTCommon.DEFAULT_POLL_MS`（預設 `5000`）會透過 `publicState.pollMs` 回傳，SDK 會自動採用新的 `pollMs` 作為基礎輪詢間隔，無須改學生端網頁即可在尖峰期放慢全班輪詢。
+- 學生輪詢預設在活動呼叫 `Classroom.init({ controlPollInterval: 3000, answerSyncInterval: 6000, controlStaleMs: 15000 })` 設定。
+- 伺服器端亦可動態調控：`CLTCommon.DEFAULT_POLL_MS`（預設 `3000`）會透過 `publicState.pollMs` 回傳，SDK（`http`/`gas` 模式）會自動採用新的 `pollMs` 作為基礎輪詢間隔，無須改學生端網頁即可在尖峰期放慢全班輪詢。
 
 ### Recipe 4：日後遷移後端至 Supabase Realtime 或 Cloudflare Workers + D1
 

@@ -67,7 +67,10 @@
 
       <!-- 區域 B：課堂控制中心 -->
       <section class="card" id="area-b">
-        <h2 style="margin-top:0;font-size:18px;">區域 B：課堂控制中心</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+          <h2 style="margin:0;font-size:18px;">區域 B：課堂控制中心</h2>
+          <span id="ctrl-sync-badge" class="badge badge-warn" hidden>雲端套用中…</span>
+        </div>
 
         <div class="pause-row">
           <button type="button" id="pause-all-btn" class="btn btn-danger btn-pause-big" disabled>暫停全班作答</button>

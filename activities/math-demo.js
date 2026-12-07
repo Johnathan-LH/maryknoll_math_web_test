@@ -492,8 +492,8 @@
         activityId: activity.id,
         activityVersion: activity.version,
         sections: activity.sections.map(function (s) { return { id: s.id, title: s.title }; }),
-        controlPollInterval: 5000,
-        answerSyncInterval: 10000
+        controlPollInterval: 3000,
+        answerSyncInterval: 6000
       }).then(function (ev) {
         var initialSec = readHashSection() || activity.sections[0].id;
         selectSection(initialSec, false);

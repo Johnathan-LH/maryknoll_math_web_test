@@ -23,13 +23,23 @@ function assertTeacherAuthorized_() {
 function makeTeacherAdapters_() {
   var sc = CacheService.getScriptCache();
   var cache = {
-    get: function (k) { return sc.get(k); },
-    put: function (k, v, ttlSec) { sc.put(k, String(v), ttlSec || 60); },
-    remove: function (k) { sc.remove(k); }
+    get: function (k) {
+      if (typeof k !== 'string' || k.length > 250) return null;
+      try { return sc.get(k); } catch (e) { return null; }
+    },
+    put: function (k, v, ttlSec) {
+      if (typeof k !== 'string' || k.length > 250) return;
+      try { sc.put(k, String(v), ttlSec || 60); } catch (e) {}
+    },
+    remove: function (k) {
+      if (typeof k !== 'string' || k.length > 250) return;
+      try { sc.remove(k); } catch (e) {}
+    }
   };
   var store = CLTSheetsStore.create({
     spreadsheetId: getTeacherSpreadsheetId_(),
-    cache: cache
+    cache: cache,
+    teacherSingleWriter: true
   });
   return {
     store: store,

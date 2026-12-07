@@ -3,7 +3,7 @@
   'use strict';
 
   var mode = (global.CLT_CONFIG && global.CLT_CONFIG.mode) || 'demo';
-  var pollIntervalMs = 5000;
+  var pollIntervalMs = 3000;
   if (mode === 'demo' && global.location && global.location.search) {
     var qs = new URLSearchParams(global.location.search);
     var pMs = parseInt(qs.get('pollMs') || '', 10);
@@ -75,10 +75,18 @@
   var currentSessionId = '';
   var currentSession = null;
   var currentState = null;
+  var optimisticState = null;
+  var controlPendingCount = 0;
   var currentParticipants = [];
   var answersBySession = {}; // { [sessionId]: { cursor: 0, list: [] } }
   var lastStats = null;
   var pollTimer = null;
+
+  var ctrlSyncBadge = document.getElementById('ctrl-sync-badge');
+
+  function getEffectiveState() {
+    return optimisticState || currentState;
+  }
 
   var modeIndicator = document.getElementById('mode-indicator');
   var dashError = document.getElementById('dash-error');
@@ -248,11 +256,14 @@
         btn.type = 'button';
         btn.id = 'toggle-sec-' + secId;
         btn.addEventListener('click', function () {
-          mutateControl('setSectionState', function () {
-            var currentlyOpen = currentState && currentState.sections && currentState.sections[secId] === 'OPEN';
-            var patch = {};
-            patch[secId] = currentlyOpen ? 'LOCKED' : 'OPEN';
-            return { sessionId: currentSessionId, sections: patch };
+          var eff = getEffectiveState();
+          var currentlyOpen = eff && eff.sections && eff.sections[secId] === 'OPEN';
+          var nextVal = currentlyOpen ? 'LOCKED' : 'OPEN';
+          var patch = {};
+          patch[secId] = nextVal;
+          mutateControl('setSectionState', { sessionId: currentSessionId, sections: patch }, function (draft) {
+            if (!draft.sections) draft.sections = {};
+            draft.sections[secId] = nextVal;
           });
         });
 
@@ -271,13 +282,14 @@
       b.id = id;
       b.textContent = label;
       b.addEventListener('click', function () {
-        mutateControl('setSectionState', function () {
-          var keysNow = Object.keys((currentState && currentState.sections) || {});
-          var next = {};
-          for (var i = 0; i < keysNow.length; i++) {
-            next[keysNow[i]] = mapFn(keysNow[i]);
-          }
-          return { sessionId: currentSessionId, sections: next };
+        var eff = getEffectiveState();
+        var keysNow = Object.keys((eff && eff.sections) || {});
+        var next = {};
+        for (var i = 0; i < keysNow.length; i++) {
+          next[keysNow[i]] = mapFn(keysNow[i]);
+        }
+        mutateControl('setSectionState', { sessionId: currentSessionId, sections: next }, function (draft) {
+          draft.sections = JSON.parse(JSON.stringify(next));
         });
       });
       quickActionsEl.appendChild(b);
@@ -296,7 +308,8 @@
   }
 
   function renderDashboard() {
-    if (!currentSession || !currentState) {
+    var viewState = getEffectiveState();
+    if (!currentSession || !viewState) {
       infoClass.textContent = '—';
       infoActivity.textContent = '—';
       infoJoinCode.textContent = '—';
@@ -329,7 +342,7 @@
     var act = findActivity(currentSession.activity_id);
     var ansBucket = answersBySession[currentSessionId] || { cursor: 0, list: [] };
     var qIds = getQuestionIdsForActivity(act, ansBucket.list);
-    var isEnded = currentSession.status === 'ENDED' || currentState.sessionStatus === 'ENDED';
+    var isEnded = currentSession.status === 'ENDED' || viewState.sessionStatus === 'ENDED';
     var joinUrl = buildJoinUrl(currentSession);
 
     infoClass.textContent = currentSession.class_name;
@@ -339,27 +352,27 @@
     infoJoinLink.href = joinUrl;
     copyLinkBtn.disabled = false;
     infoJoinedCount.textContent = String(currentParticipants.length);
-    infoStatus.textContent = isEnded ? '已結束 (ENDED)' : (currentState.globalPaused ? '全班暫停中' : '進行中 (ACTIVE)');
-    infoStatus.className = 'badge ' + (isEnded ? 'badge-danger' : (currentState.globalPaused ? 'badge-warn' : 'badge-ok'));
-    infoUpdatedAt.textContent = currentState.updatedAt || currentSession.created_at;
+    infoStatus.textContent = isEnded ? '已結束 (ENDED)' : (viewState.globalPaused ? '全班暫停中' : '進行中 (ACTIVE)');
+    infoStatus.className = 'badge ' + (isEnded ? 'badge-danger' : (viewState.globalPaused ? 'badge-warn' : 'badge-ok'));
+    infoUpdatedAt.textContent = viewState.updatedAt || currentSession.created_at;
 
-    pauseAllBtn.disabled = isEnded || currentState.globalPaused;
-    resumeAllBtn.disabled = isEnded || !currentState.globalPaused;
+    pauseAllBtn.disabled = isEnded || viewState.globalPaused;
+    resumeAllBtn.disabled = isEnded || !viewState.globalPaused;
     sendAnnBtn.disabled = isEnded;
     clearAnnBtn.disabled = isEnded;
     endSessionBtn.disabled = isEnded;
     exportCsvBtn.disabled = false;
 
-    if (document.activeElement !== announcementInput && announcementInput.value === '' && currentState.announcement) {
-      announcementInput.value = currentState.announcement;
+    if (document.activeElement !== announcementInput && announcementInput.value === '' && viewState.announcement) {
+      announcementInput.value = viewState.announcement;
     }
 
     // Section controls (updated in-place so buttons keep identity/focus across polls)
-    var secKeys = Object.keys(currentState.sections || {});
+    var secKeys = Object.keys(viewState.sections || {});
     ensureSectionControls(secKeys);
     for (var si = 0; si < secKeys.length; si++) {
       var secId = secKeys[si];
-      var isOpen = currentState.sections[secId] === 'OPEN';
+      var isOpen = viewState.sections[secId] === 'OPEN';
       var nodes = secControlNodes[secId];
       if (nodes) {
         nodes.badge.className = 'badge ' + (isOpen ? 'badge-ok' : 'badge-warn');
@@ -377,17 +390,17 @@
     var stats = global.CLTStats.computeDashboardStats({
       participants: currentParticipants,
       answers: ansBucket.list,
-      state: currentState,
+      state: viewState,
       questionIds: qIds,
       nowMs: Date.now()
     });
     lastStats = { stats: stats, qIds: qIds };
 
     // Ack summary
-    if (currentState.globalPaused) {
-      ackSummary.textContent = '全班已暫停：' + stats.ackCount + '/' + stats.totalJoined + ' 名學生已確認（狀態 v' + currentState.stateVersion + '）';
+    if (viewState.globalPaused) {
+      ackSummary.textContent = '全班已暫停：' + stats.ackCount + '/' + stats.totalJoined + ' 名學生已確認（狀態 v' + viewState.stateVersion + '）';
     } else {
-      ackSummary.textContent = '最新控制狀態 v' + currentState.stateVersion + '：' + stats.ackCount + '/' + stats.totalJoined + ' 名學生已確認';
+      ackSummary.textContent = '最新控制狀態 v' + viewState.stateVersion + '：' + stats.ackCount + '/' + stats.totalJoined + ' 名學生已確認';
     }
     ackUnconfirmed.textContent = stats.unconfirmed.length > 0
       ? '尚未確認最新狀態：' + stats.unconfirmed.map(function (p) { return p.student_identifier; }).join('、')
@@ -479,6 +492,8 @@
           mutateControl('releaseStudent', {
             sessionId: currentSessionId,
             participantId: row.participant.participant_id
+          }).then(function () {
+            return refreshDashboard();
           });
         });
         tdAct.appendChild(relBtn);
@@ -533,8 +548,25 @@
 
   var controlChain = Promise.resolve();
 
-  function mutateControl(action, payloadOrBuilder) {
+  function setCtrlSyncBadge(active) {
+    if (ctrlSyncBadge) {
+      ctrlSyncBadge.hidden = !active;
+    }
+  }
+
+  function mutateControl(action, payloadOrBuilder, optimisticUpdater) {
     showError('');
+    controlPendingCount += 1;
+    setCtrlSyncBadge(true);
+
+    if (typeof optimisticUpdater === 'function' && (optimisticState || currentState)) {
+      if (!optimisticState) {
+        optimisticState = JSON.parse(JSON.stringify(currentState));
+      }
+      optimisticUpdater(optimisticState);
+      renderDashboard();
+    }
+
     controlChain = controlChain.then(function () {
       var payload = typeof payloadOrBuilder === 'function' ? payloadOrBuilder() : payloadOrBuilder;
       return callTeacherApi(action, payload).then(function (res) {
@@ -548,14 +580,18 @@
         if (res.data && res.data.state) {
           applyStateIfNewer(res.data.state);
         }
-        renderDashboard();
       }).catch(function (err) {
         showError(err.message || '操作失敗');
+      }).then(function () {
+        controlPendingCount = Math.max(0, controlPendingCount - 1);
+        if (controlPendingCount === 0) {
+          optimisticState = null;
+          setCtrlSyncBadge(false);
+        }
+        renderDashboard();
       });
     });
-    return controlChain.then(function () {
-      return refreshDashboard();
-    });
+    return controlChain;
   }
 
   function loadSessionsList(selectId) {
@@ -680,17 +716,26 @@
   });
 
   pauseAllBtn.addEventListener('click', function () {
-    mutateControl('setGlobalPause', { sessionId: currentSessionId, paused: true });
+    mutateControl('setGlobalPause', { sessionId: currentSessionId, paused: true }, function (draft) {
+      draft.globalPaused = true;
+    });
   });
   resumeAllBtn.addEventListener('click', function () {
-    mutateControl('setGlobalPause', { sessionId: currentSessionId, paused: false });
+    mutateControl('setGlobalPause', { sessionId: currentSessionId, paused: false }, function (draft) {
+      draft.globalPaused = false;
+    });
   });
   sendAnnBtn.addEventListener('click', function () {
-    mutateControl('setAnnouncement', { sessionId: currentSessionId, text: announcementInput.value });
+    var txt = announcementInput.value;
+    mutateControl('setAnnouncement', { sessionId: currentSessionId, text: txt }, function (draft) {
+      draft.announcement = txt.trim();
+    });
   });
   clearAnnBtn.addEventListener('click', function () {
     announcementInput.value = '';
-    mutateControl('setAnnouncement', { sessionId: currentSessionId, text: '' });
+    mutateControl('setAnnouncement', { sessionId: currentSessionId, text: '' }, function (draft) {
+      draft.announcement = '';
+    });
   });
 
   endSessionBtn.addEventListener('click', function () {
@@ -701,7 +746,9 @@
   });
   confirmEndBtn.addEventListener('click', function () {
     endConfirmBar.hidden = true;
-    mutateControl('endSession', { sessionId: currentSessionId });
+    mutateControl('endSession', { sessionId: currentSessionId }, function (draft) {
+      draft.sessionStatus = 'ENDED';
+    });
   });
 
   copyLinkBtn.addEventListener('click', function () {
@@ -746,9 +793,11 @@
     });
   }
 
-  loadActivityRegistry().then(function () {
-    return loadSessionsList();
-  }).then(function () {
-    pollTimer = setInterval(refreshDashboard, pollIntervalMs);
+  Promise.all([loadActivityRegistry(), loadSessionsList()]).then(function () {
+    pollTimer = setInterval(function () {
+      if (controlPendingCount === 0) {
+        refreshDashboard();
+      }
+    }, pollIntervalMs);
   });
 })(typeof window !== 'undefined' ? window : globalThis);

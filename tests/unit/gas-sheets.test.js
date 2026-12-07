@@ -176,4 +176,31 @@ test('GAS teacher and student bundles work end-to-end via SheetsStore and enforc
   })));
   assert.equal(caseSync2.ok, true);
   assert.equal(caseSync2.data.results[0].status, 'ACCEPTED');
+
+  // Verify teacherSingleWriter caches session/state rows and reduces Sheets reads on repeated toggles
+  let sessReads = 0;
+  let stateReads = 0;
+  const origSessGetRange = fakes.sheets.get('Sessions').getRange;
+  const origStateGetRange = fakes.sheets.get('ClassroomState').getRange;
+  fakes.sheets.get('Sessions').getRange = function (...args) {
+    sessReads += 1;
+    return origSessGetRange.apply(this, args);
+  };
+  fakes.sheets.get('ClassroomState').getRange = function (...args) {
+    stateReads += 1;
+    return origStateGetRange.apply(this, args);
+  };
+  const pToggle1 = JSON.parse(teacherCtx.teacherApi('setGlobalPause', JSON.stringify({
+    sessionId: e1Created.data.session.session_id, paused: true
+  })));
+  const pToggle2 = JSON.parse(teacherCtx.teacherApi('setSectionState', JSON.stringify({
+    sessionId: e1Created.data.session.session_id, sections: { B: 'OPEN' }
+  })));
+  assert.equal(pToggle1.ok, true);
+  assert.equal(pToggle2.ok, true);
+  // clearCache() was called earlier, so pToggle1 populates t:sess (1 read) and pToggle2 hits cache (0 extra reads)
+  assert.equal(sessReads, 1);
+  // putStateRow used cached row index directly (1 write per toggle, 0 reads)
+  assert.ok(stateReads <= 3);
+  assert.equal(fakes.sheets.get('ControlLogs').getLastRow() >= 4, true);
 });

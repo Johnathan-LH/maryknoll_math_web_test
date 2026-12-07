@@ -89,8 +89,9 @@
 
 ## 6. 同步策略與效能設計
 
-- **Student App 狀態快取**：將 `Sessions.status` 與 `ClassroomState` 合併快取 3 秒（`CacheService`），減少 Sheets 讀取並降低教師控制寫入的競爭，增加最多約 3 秒延遲，符合 5–10 秒的目標範圍（目標值，非服務保證）。
-- **列索引快取**：`Sessions` 與 `ClassroomState` 列號快取 6 小時（資料只增不刪），讀取前驗證 `session_id`，失敗時回退 `TextFinder`。
+- **Teacher Single-Writer 快取與 Optimistic UI**：Teacher App 在 `SheetsStore` 啟用 `teacherSingleWriter: true`，將 `Sessions` 與 `ClassroomState` 列快取 300 秒並直接使用快取列號寫入 `ClassroomState`、`appendRow` 寫入 `ControlLogs`；教師面板點擊控制按鈕時立即套用 Optimistic UI（`< 50ms` 視覺回饋），並跳過冗餘的重查及衝突輪詢。
+- **Student App 狀態快取**：將 `Sessions.status` 與 `ClassroomState` 合併快取 2 秒（`CacheService`），吸收高並發輪詢同時縮短控制傳遞延遲。
+- **列索引快取**：`Sessions`、`ClassroomState`、`Participants` 列號快取 6 小時（資料只增不刪），讀取前單次 `getValues()` 驗證 ID，失敗時回退 `TextFinder`。
 - **增量讀取**：教師 `getDashboard` 透過 `answersCursor`（最後讀取列號）只讀取新增的 `Answers` 列，避免每次掃描全表。
-- **學生輪詢**：預設每 5 秒（±20% 隨機抖動，初始 0–2 秒隨機延遲）合併發送控制狀態查詢與待同步答案（單次最多 30 筆）；收到新 `stateVersion` 後於 0.5–1.5 秒內補發一次同步以快速回報確認（ack）。連續失敗時採用 Exponential Backoff（最高 60 秒）。
+- **學生輪詢**：預設每 3 秒（±20% 隨機抖動，初始 1.15–3.15 秒隨機延遲）合併發送控制狀態查詢與待同步答案（單次最多 30 筆）；收到新 `stateVersion` 後於 1.15–2.0 秒內補發一次同步以快速回報確認（ack）同時避開 1000ms 頻率限制。連續失敗時採用 Exponential Backoff（最高 60 秒）。
 - **離線保護**：超過 15 秒未取得新鮮控制狀態時，SDK 自動封鎖新作答並顯示等待重新連線遮罩。離線裝置無法即時接收遠端暫停指令，教師端亦會明確顯示未確認及可能離線的學生名單。

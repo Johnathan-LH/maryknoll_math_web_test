@@ -42,7 +42,7 @@ var CLTStudentCore = (function () {
     };
     if (cache) {
       try {
-        cache.put(cacheKey, JSON.stringify(bundle), 3);
+        cache.put(cacheKey, JSON.stringify(bundle), 2);
       } catch (e2) {
         // ignore cache failure
       }
@@ -63,7 +63,7 @@ var CLTStudentCore = (function () {
     };
     if (cache) {
       try {
-        cache.put('state:' + sessionId, JSON.stringify(bundle), 3);
+        cache.put('state:' + sessionId, JSON.stringify(bundle), 2);
       } catch (e) {
         // ignore
       }

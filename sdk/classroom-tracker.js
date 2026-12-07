@@ -426,7 +426,10 @@
     }
 
     function computeNextDelayMs() {
-      var base = (currentState && currentState.pollMs) ? currentState.pollMs : cfg.controlPollInterval;
+      var mode = resolveMode();
+      var base = mode === 'demo'
+        ? cfg.controlPollInterval
+        : ((currentState && currentState.pollMs) ? currentState.pollMs : cfg.controlPollInterval);
       if (failureCount > 0) {
         var exp = Math.min(60000, 2000 * Math.pow(2, failureCount - 1));
         base = Math.max(base, exp);

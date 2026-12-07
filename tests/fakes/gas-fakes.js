@@ -100,6 +100,9 @@ function createGasFakes({ teacherEmail = 'teacher@school.edu.hk', activeEmail = 
       _formats: new Map(),
       getName: () => name,
       getLastRow: () => sheetObj._rows.length,
+      appendRow: (arr) => {
+        sheetObj._rows.push((arr || []).map(cloneVal));
+      },
       getRange: (a1OrRow, col, numRows, numCols) => {
         if (typeof a1OrRow === 'string') {
           const parts = a1OrRow.split(':');

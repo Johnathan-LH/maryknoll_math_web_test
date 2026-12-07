@@ -99,29 +99,66 @@ var CLTSheetsStore = (function () {
 
   function create(options) {
     var opts = options || {};
-    var ss = opts.spreadsheet || SpreadsheetApp.openById(opts.spreadsheetId);
+    var ss = opts.spreadsheet || null;
     var cache = opts.cache || null;
+    var teacherSingleWriter = Boolean(opts.teacherSingleWriter);
+    var sheetHandles = Object.create(null);
+    var rowMem = Object.create(null);
+
+    function getSs() {
+      if (!ss) {
+        ss = SpreadsheetApp.openById(opts.spreadsheetId);
+      }
+      return ss;
+    }
 
     function getSheet(name) {
-      var s = ss.getSheetByName(name);
+      if (sheetHandles[name]) return sheetHandles[name];
+      var s = getSs().getSheetByName(name);
       if (!s) {
         throw new Error('找不到工作表：' + name + '（請先執行 setupSheets）');
       }
+      sheetHandles[name] = s;
       return s;
+    }
+
+    function getCachedRowNum(cacheKey) {
+      if (!cacheKey) return -1;
+      if (rowMem[cacheKey] >= 2) return rowMem[cacheKey];
+      if (cache) {
+        var cachedRow = cache.get(cacheKey);
+        if (cachedRow) {
+          var rNum = parseInt(cachedRow, 10);
+          if (rNum >= 2) return rNum;
+        }
+      }
+      return -1;
+    }
+
+    function saveCachedRowNum(cacheKey, rowIdx) {
+      if (!cacheKey || rowIdx < 2) return;
+      rowMem[cacheKey] = rowIdx;
+      if (cache) {
+        try {
+          cache.put(cacheKey, String(rowIdx), 21600);
+        } catch (e) {
+          // ignore cache failures
+        }
+      }
     }
 
     function findRowIndexByCol(sheet, colIndex, matchValue, cacheKey) {
       var target = String(matchValue);
-      if (cache && cacheKey) {
-        var cachedRow = cache.get(cacheKey);
-        if (cachedRow) {
-          var rNum = parseInt(cachedRow, 10);
-          if (rNum >= 2 && rNum <= sheet.getLastRow()) {
-            var val = String(sheet.getRange(rNum, colIndex).getValue());
-            if (val === target) {
-              return rNum;
-            }
+      var rNum = getCachedRowNum(cacheKey);
+      if (rNum >= 2) {
+        try {
+          var val = String(sheet.getRange(rNum, colIndex).getValue());
+          if (val === target) {
+            rowMem[cacheKey] = rNum;
+            return rNum;
           }
+        } catch (eRange) {
+          // row out of range -> fallback to TextFinder
         }
       }
       var lastRow = sheet.getLastRow();
@@ -130,14 +167,35 @@ var CLTSheetsStore = (function () {
       var hit = range.createTextFinder(target).matchEntireCell(true).matchCase(true).findNext();
       if (!hit) return -1;
       var rowIdx = hit.getRow();
-      if (cache && cacheKey) {
+      saveCachedRowNum(cacheKey, rowIdx);
+      return rowIdx;
+    }
+
+    function readRowByCachedIndex(sheet, colIndex, matchValue, numCols, cacheKey) {
+      var target = String(matchValue);
+      var rNum = getCachedRowNum(cacheKey);
+      if (rNum >= 2) {
         try {
-          cache.put(cacheKey, String(rowIdx), 21600);
-        } catch (e) {
-          // ignore cache failures
+          var vals = sheet.getRange(rNum, 1, 1, numCols).getValues()[0];
+          if (String(vals[colIndex - 1]) === target) {
+            rowMem[cacheKey] = rNum;
+            return { rowIdx: rNum, values: vals };
+          }
+        } catch (eRange) {
+          // fallback to TextFinder
         }
       }
-      return rowIdx;
+      var lastRow = sheet.getLastRow();
+      if (lastRow < 2) return null;
+      var range = sheet.getRange(2, colIndex, lastRow - 1, 1);
+      var hit = range.createTextFinder(target).matchEntireCell(true).matchCase(true).findNext();
+      if (!hit) return null;
+      var rowIdx = hit.getRow();
+      saveCachedRowNum(cacheKey, rowIdx);
+      return {
+        rowIdx: rowIdx,
+        values: sheet.getRange(rowIdx, 1, 1, numCols).getValues()[0]
+      };
     }
 
     function findAllMatchingRows(sheet, colIndex, matchValue) {
@@ -213,54 +271,82 @@ var CLTSheetsStore = (function () {
       },
 
       getSession: function (sessionId) {
+        if (teacherSingleWriter && cache) {
+          var cSess = cache.get('t:sess:' + sessionId);
+          if (cSess) {
+            try { return JSON.parse(cSess); } catch (e) {}
+          }
+        }
         var sheet = getSheet(SHEETS.SESSIONS);
-        var r = findRowIndexByCol(sheet, 1, sessionId, 'row:sess:' + sessionId);
-        if (r < 2) return null;
-        return normalizeSessionRow(sheet.getRange(r, 1, 1, HEADERS.Sessions.length).getValues()[0]);
+        var found = readRowByCachedIndex(sheet, 1, sessionId, HEADERS.Sessions.length, 'row:sess:' + sessionId);
+        if (!found) return null;
+        var obj = normalizeSessionRow(found.values);
+        if (teacherSingleWriter && cache) {
+          cache.put('t:sess:' + sessionId, JSON.stringify(obj), 300);
+        }
+        return obj;
       },
 
       insertSession: function (row) {
         var sheet = getSheet(SHEETS.SESSIONS);
         var nextRow = Math.max(2, sheet.getLastRow() + 1);
         sheet.getRange(nextRow, 1, 1, HEADERS.Sessions.length).setValues([objToRow(HEADERS.Sessions, row)]);
-        if (cache) {
-          cache.put('row:sess:' + row.session_id, String(nextRow), 21600);
+        saveCachedRowNum('row:sess:' + row.session_id, nextRow);
+        if (teacherSingleWriter && cache) {
+          cache.put('t:sess:' + row.session_id, JSON.stringify(row), 300);
         }
       },
 
       updateSession: function (sessionId, patch) {
         var sheet = getSheet(SHEETS.SESSIONS);
-        var r = findRowIndexByCol(sheet, 1, sessionId, 'row:sess:' + sessionId);
-        if (r < 2) return null;
-        var range = sheet.getRange(r, 1, 1, HEADERS.Sessions.length);
-        var obj = normalizeSessionRow(range.getValues()[0]);
+        var found = readRowByCachedIndex(sheet, 1, sessionId, HEADERS.Sessions.length, 'row:sess:' + sessionId);
+        if (!found) return null;
+        var obj = normalizeSessionRow(found.values);
         var keys = Object.keys(patch);
         for (var i = 0; i < keys.length; i++) {
           obj[keys[i]] = patch[keys[i]];
         }
-        range.setValues([objToRow(HEADERS.Sessions, obj)]);
+        sheet.getRange(found.rowIdx, 1, 1, HEADERS.Sessions.length).setValues([objToRow(HEADERS.Sessions, obj)]);
+        if (teacherSingleWriter && cache) {
+          cache.put('t:sess:' + sessionId, JSON.stringify(obj), 300);
+        }
         return obj;
       },
 
       getStateRow: function (sessionId) {
+        if (teacherSingleWriter && cache) {
+          var cState = cache.get('t:state:' + sessionId);
+          if (cState) {
+            try { return JSON.parse(cState); } catch (e) {}
+          }
+        }
         var sheet = getSheet(SHEETS.CLASSROOM_STATE);
-        var r = findRowIndexByCol(sheet, 1, sessionId, 'row:state:' + sessionId);
-        if (r < 2) return null;
-        return normalizeStateRow(sheet.getRange(r, 1, 1, HEADERS.ClassroomState.length).getValues()[0]);
+        var found = readRowByCachedIndex(sheet, 1, sessionId, HEADERS.ClassroomState.length, 'row:state:' + sessionId);
+        if (!found) return null;
+        var obj = normalizeStateRow(found.values);
+        if (teacherSingleWriter && cache) {
+          cache.put('t:state:' + sessionId, JSON.stringify(obj), 300);
+        }
+        return obj;
       },
 
       putStateRow: function (row) {
         var sheet = getSheet(SHEETS.CLASSROOM_STATE);
-        var r = findRowIndexByCol(sheet, 1, row.session_id, 'row:state:' + row.session_id);
         var vals = [objToRow(HEADERS.ClassroomState, row)];
+        var r = teacherSingleWriter ? getCachedRowNum('row:state:' + row.session_id) : -1;
+        if (r < 2) {
+          r = findRowIndexByCol(sheet, 1, row.session_id, 'row:state:' + row.session_id);
+        }
         if (r >= 2) {
           sheet.getRange(r, 1, 1, HEADERS.ClassroomState.length).setValues(vals);
         } else {
           var nextRow = Math.max(2, sheet.getLastRow() + 1);
           sheet.getRange(nextRow, 1, 1, HEADERS.ClassroomState.length).setValues(vals);
-          if (cache) {
-            cache.put('row:state:' + row.session_id, String(nextRow), 21600);
-          }
+          saveCachedRowNum('row:state:' + row.session_id, nextRow);
+        }
+        if (teacherSingleWriter && cache) {
+          var normalized = normalizeStateRow(vals[0]);
+          cache.put('t:state:' + row.session_id, JSON.stringify(normalized), 300);
         }
       },
 
@@ -338,8 +424,7 @@ var CLTSheetsStore = (function () {
 
       appendControlLog: function (row) {
         var sheet = getSheet(SHEETS.CONTROL_LOGS);
-        var nextRow = Math.max(2, sheet.getLastRow() + 1);
-        sheet.getRange(nextRow, 1, 1, HEADERS.ControlLogs.length).setValues([objToRow(HEADERS.ControlLogs, row)]);
+        sheet.appendRow(objToRow(HEADERS.ControlLogs, row));
       },
 
       listParticipants: function (sessionId) {

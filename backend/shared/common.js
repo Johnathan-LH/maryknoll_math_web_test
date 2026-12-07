@@ -24,7 +24,7 @@ var CLTCommon = (function () {
   var MAX_PAYLOAD_BYTES = 16384;
   var MAX_ANSWERS_PER_SYNC = 30;
   var GRACE_WINDOW_MS = 10000;
-  var DEFAULT_POLL_MS = 5000;
+  var DEFAULT_POLL_MS = 3000;
 
   function ok(data, serverTime) {
     return {
