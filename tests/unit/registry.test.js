@@ -35,9 +35,29 @@ test('activities/registry.json matches schema, disk files exist, and registry.js
         const ansType = typeof q.answer;
         assert.ok(ansType === 'number' || (ansType === 'string' && q.answer.length > 0 && q.answer.length <= 40),
           `Question ${q.id} answer must be a number or 1..40 char string`);
+        if (q.answerLabel !== undefined) {
+          assert.equal(typeof q.answerLabel, 'string');
+          assert.ok(q.answerLabel.length > 0, `Question ${q.id} answerLabel must be non-empty`);
+        }
+        if (q.options !== undefined) {
+          assert.ok(q.options && typeof q.options === 'object' && !Array.isArray(q.options),
+            `Question ${q.id} options must be an object`);
+          for (const [optKey, optVal] of Object.entries(q.options)) {
+            assert.ok(optKey.length > 0);
+            assert.equal(typeof optVal, 'string');
+            assert.ok(optVal.length > 0);
+          }
+        }
       }
     }
   }
+
+  const circle = list.find((a) => a.id === 'MATH-CIRCLE-001');
+  assert.ok(circle);
+  const secA = circle.sections.find((s) => s.id === 'A');
+  const qA3 = secA.questions.find((q) => q.id === 'A3');
+  assert.equal(qA3.options.yk, 'y − k');
+  assert.equal(qA3.options.sum, 'y + k');
 
   const jsList = require('../../activities/registry.js');
   assert.deepEqual(jsList, list);

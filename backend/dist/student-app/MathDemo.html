@@ -1388,52 +1388,82 @@ var CLT_ACTIVITIES = [
           {
             "id": "A1",
             "text": "證明 1. 虛線 GP 是？",
-            "answer": "r"
+            "answer": "r",
+            "answerLabel": "半徑 r",
+            "options": {
+              "d": "直徑",
+              "r": "半徑 r",
+              "c": "弦"
+            }
           },
           {
             "id": "A2",
             "text": "證明 2. 水平邊 GQ 的長是？",
-            "answer": "xh"
+            "answer": "xh",
+            "answerLabel": "x − h",
+            "options": {
+              "xh": "x − h",
+              "sum": "x + h",
+              "yk": "y − k"
+            }
           },
           {
             "id": "A3",
             "text": "證明 3. 鉛垂邊 QP 的長是？",
-            "answer": "yk"
+            "answer": "yk",
+            "answerLabel": "y − k",
+            "options": {
+              "yk": "y − k",
+              "sum": "y + k",
+              "xh": "x − h"
+            }
           },
           {
             "id": "A4",
             "text": "證明 4. 畢氏定理標準式是？",
-            "answer": "std"
+            "answer": "std",
+            "answerLabel": "(x − h)² + (y − k)² = r²",
+            "options": {
+              "std": "(x − h)² + (y − k)² = r²",
+              "nor": "(x − h)² + (y − k)² = r",
+              "diff": "(x − h)² − (y − k)² = r²"
+            }
           },
           {
             "id": "A5",
             "text": "練習 (a) 圓心 (0, 0)，半徑 3",
-            "answer": "(0,0),r=3"
+            "answer": "(0,0),r=3",
+            "answerLabel": "圓心 (0, 0)，半徑 r = 3"
           },
           {
             "id": "A6",
             "text": "練習 (b) 圓心 (1, 7)，半徑 6",
-            "answer": "(1,7),r=6"
+            "answer": "(1,7),r=6",
+            "answerLabel": "圓心 (1, 7)，半徑 r = 6"
           },
           {
             "id": "A7",
             "text": "練習 (c) 圓心 (−2, 5)，半徑 10",
-            "answer": "(-2,5),r=10"
+            "answer": "(-2,5),r=10",
+            "answerLabel": "圓心 (−2, 5)，半徑 r = 10"
           },
           {
             "id": "A8",
             "text": "練習 (d) (x−4)²+(y−8)²=144 讀圓心半徑",
-            "answer": "(4,8),r=12"
+            "answer": "(4,8),r=12",
+            "answerLabel": "圓心 (4, 8)，半徑 r = 12"
           },
           {
             "id": "A9",
             "text": "練習 (e) x²+(y+6)²=9 讀圓心半徑",
-            "answer": "(0,-6),r=3"
+            "answer": "(0,-6),r=3",
+            "answerLabel": "圓心 (0, −6)，半徑 r = 3"
           },
           {
             "id": "A10",
             "text": "練習 (f) 4(x−2)²+4(y+5)²=64 讀圓心半徑",
-            "answer": "(2,-5),r=4"
+            "answer": "(2,-5),r=4",
+            "answerLabel": "圓心 (2, −5)，半徑 r = 4"
           }
         ]
       },
@@ -1444,27 +1474,47 @@ var CLT_ACTIVITIES = [
           {
             "id": "B1",
             "text": "相切時圓心到直線的距離與半徑關係",
-            "answer": "eq"
+            "answer": "eq",
+            "answerLabel": "距離等於半徑",
+            "options": {
+              "lt": "距離小於半徑",
+              "eq": "距離等於半徑",
+              "gt": "距離大於半徑"
+            }
           },
           {
             "id": "B2",
             "text": "水平切線切點 x 坐標等於？",
-            "answer": "h"
+            "answer": "h",
+            "answerLabel": "圓心的 x，也就是 h",
+            "options": {
+              "h": "圓心的 x，也就是 h",
+              "k": "圓心的 y，也就是 k",
+              "r": "半徑 r"
+            }
           },
           {
             "id": "B3",
             "text": "鉛垂切線切點 y 坐標等於？",
-            "answer": "k"
+            "answer": "k",
+            "answerLabel": "k",
+            "options": {
+              "h": "h",
+              "k": "k",
+              "r": "r"
+            }
           },
           {
             "id": "B4",
             "text": "(x−1)²+(y+2)²=9 兩條水平切線 y",
-            "answer": "y=1,-5"
+            "answer": "y=1,-5",
+            "answerLabel": "y = 1 及 y = −5"
           },
           {
             "id": "B5",
             "text": "鉛垂線 x=4 切圓之切點坐標",
-            "answer": "(4,-2)"
+            "answer": "(4,-2)",
+            "answerLabel": "(4, −2)"
           }
         ]
       },
@@ -1475,7 +1525,14 @@ var CLT_ACTIVITIES = [
           {
             "id": "C1",
             "text": "歸納一般式 x²+y²+Dx+Ey+F=0 圓心公式",
-            "answer": "neghalf"
+            "answer": "neghalf",
+            "answerLabel": "(D/−2, E/−2)",
+            "options": {
+              "de": "(D, E)",
+              "half": "(D/2, E/2)",
+              "neghalf": "(D/−2, E/−2)",
+              "neg": "(−D, −E)"
+            }
           }
         ]
       },
@@ -1486,7 +1543,8 @@ var CLT_ACTIVITIES = [
           {
             "id": "D1",
             "text": "2012 DSE Q17(a) 圓 C 方程標準式",
-            "answer": "(6,10),r=10"
+            "answer": "(6,10),r=10",
+            "answerLabel": "圓心 (6, 10)，半徑 r = 10"
           }
         ]
       },
@@ -1497,12 +1555,19 @@ var CLT_ACTIVITIES = [
           {
             "id": "E1",
             "text": "2026 DSE Q16(a) 圓 C 方程標準式",
-            "answer": "(-6,9),r2=170"
+            "answer": "(-6,9),r2=170",
+            "answerLabel": "圓心 (−6, 9)，r² = 170"
           },
           {
             "id": "E2",
             "text": "2026 DSE Q16(b) ΔHPR 是否直角三角形",
-            "answer": "no"
+            "answer": "no",
+            "answerLabel": "不是",
+            "options": {
+              "yes-h": "是，直角在 H",
+              "yes-p": "是，直角在 P 或 R",
+              "no": "不是"
+            }
           }
         ]
       }

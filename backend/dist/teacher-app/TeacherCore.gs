@@ -469,6 +469,60 @@ var CLTTeacherCore = (function () {
     };
   }
 
+  function getStorageStats(adapters) {
+    var store = adapters.store;
+    if (typeof store.getStorageStats === 'function') {
+      return store.getStorageStats();
+    }
+    var sessions = store.listSessions();
+    var active = 0;
+    var ended = 0;
+    for (var i = 0; i < sessions.length; i++) {
+      if (sessions[i].status === 'ENDED') ended += 1;
+      else active += 1;
+    }
+    return {
+      sessions: sessions.length,
+      activeSessions: active,
+      endedSessions: ended,
+      participants: 0,
+      answers: 0,
+      controlLogs: 0,
+      archiveConfigured: false,
+      archiveSpreadsheetUrl: ''
+    };
+  }
+
+  function archiveEndedSessions(payload, adapters) {
+    var C = getCommon();
+    var store = adapters.store;
+    var lock = adapters.lock || null;
+    if (typeof store.archiveEndedSessions !== 'function') {
+      throw C.AppError(C.ERROR_CODES.SERVER_ERROR, '目前儲存引擎不支援封存功能');
+    }
+    return withOptionalLock(lock, function () {
+      var sessions = store.listSessions();
+      var endedIds = [];
+      for (var i = 0; i < sessions.length; i++) {
+        if (sessions[i].status !== 'ENDED') {
+          throw C.AppError(C.ERROR_CODES.INVALID_REQUEST, '目前尚有進行中的課堂，請先結束所有進行中課堂後再封存歷史資料。');
+        }
+        endedIds.push(sessions[i].session_id);
+      }
+      if (payload && Array.isArray(payload.sessionIds) && payload.sessionIds.length > 0) {
+        var wanted = Object.create(null);
+        for (var j = 0; j < payload.sessionIds.length; j++) {
+          wanted[String(payload.sessionIds[j])] = true;
+        }
+        endedIds = endedIds.filter(function (id) { return Boolean(wanted[id]); });
+      }
+      if (endedIds.length === 0) {
+        throw C.AppError(C.ERROR_CODES.INVALID_REQUEST, '目前沒有可封存的已結束課堂');
+      }
+      return store.archiveEndedSessions(endedIds);
+    }, 10000);
+  }
+
   function handle(action, payload, adapters) {
     var C = getCommon();
     var clock = (adapters && adapters.clock) || { now: function () { return Date.now(); } };
@@ -500,6 +554,12 @@ var CLTTeacherCore = (function () {
       }
       if (action === 'getSessionReport') {
         return C.ok(getSessionReport(payload, adapters), clock.now());
+      }
+      if (action === 'getStorageStats') {
+        return C.ok(getStorageStats(adapters), clock.now());
+      }
+      if (action === 'archiveEndedSessions') {
+        return C.ok(archiveEndedSessions(payload, adapters), clock.now());
       }
       return C.fail(C.ERROR_CODES.UNKNOWN_ACTION, '不支援的教師操作：' + String(action), nowMs);
     } catch (err) {

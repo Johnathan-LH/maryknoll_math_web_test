@@ -141,4 +141,86 @@ test.describe('Circle Equations Activity E2E', () => {
 
     await context.close();
   });
+
+  test('Dashboard UX & Archiving: readable answer translation, question distribution, filters, anonymous mode, QR modal, and archive flow', async ({ browser }) => {
+    const context = await browser.newContext();
+    const teacher = await context.newPage();
+    const code = await createCircleSession(teacher, '2A');
+
+    const { page: s1, pageErrors, local404s } = await joinCircleStudent(context, code, '01');
+
+    // Navigate to Station 2 (Section A) and answer A3 wrong (y + k) then right (y − k)
+    await s1.click('button.sec-tab[data-section-id="A"]');
+    await expect(s1.locator('#standard')).toBeVisible();
+
+    const q3 = s1.locator('.rounded-xl', { hasText: '3. 鉛垂邊 QP 的長是？' });
+    await q3.getByRole('radio', { name: 'y + k' }).click();
+    await q3.getByRole('button', { name: '檢查' }).click();
+    await expect(q3).toContainText('還不是');
+
+    await q3.getByRole('radio', { name: 'y − k' }).click();
+    await q3.getByRole('button', { name: '檢查' }).click();
+    await expect(q3).toContainText('正確。');
+
+    // Wait for matrix to show 2A01 & RETRY_CORRECT on A3 (col 3 of questions, td index 3 after col-student)
+    await expect(teacher.locator('#matrix-body tr')).toHaveCount(1, { timeout: 10000 });
+    const a3Cell = teacher.locator('#matrix-body tr').first().locator('td').nth(3);
+    await expect(a3Cell).toHaveText('重試✓', { timeout: 10000 });
+
+    // Click A3 cell -> verify question text, standard answer, and translated answers (no raw yk/sum)
+    await a3Cell.click();
+    const panel = teacher.locator('#cell-detail-panel');
+    await expect(panel).toBeVisible();
+    await expect(panel).toContainText('鉛垂邊 QP');
+    await expect(panel).toContainText('標準答案：y − k');
+    await expect(panel).toContainText('答案「y + k」— 錯誤');
+    await expect(panel).toContainText('答案「y − k」— 正確');
+    await expect(panel).not.toContainText('「yk」');
+    await expect(panel).not.toContainText('「sum」');
+
+    // Click A3 header button -> verify option distribution
+    await teacher.locator('#matrix-head .q-head-btn[data-qid="A3"]').click();
+    await expect(panel).toContainText('全班答案／選項分布');
+    await expect(panel).toContainText('y + k');
+    await expect(panel).toContainText('y − k');
+
+    // Area D shows question text and top wrong answer translated
+    await expect(teacher.locator('#question-stats-body')).toContainText('證明 3. 鉛垂邊 QP 的長是？');
+    await expect(teacher.locator('#question-stats-body')).toContainText('y + k（1 人）');
+
+    // Section filter: "只看開放中" hides locked B1; "全部" restores it
+    await teacher.click('#section-filter-bar button[data-sec-filter="OPEN"]');
+    await expect(teacher.locator('#matrix-head .q-head-btn[data-qid="B1"]')).toHaveCount(0);
+    await teacher.click('#section-filter-bar button[data-sec-filter="ALL"]');
+    await expect(teacher.locator('#matrix-head .q-head-btn[data-qid="B1"]')).toHaveCount(1);
+
+    // Anonymous mode masks 2A01 behind 學生 #01
+    await teacher.click('#toggle-anon-btn');
+    await expect(teacher.locator('#matrix-body')).toContainText('學生 #01');
+    await expect(teacher.locator('#matrix-body')).not.toContainText('2A01');
+    await teacher.click('#toggle-anon-btn');
+    await expect(teacher.locator('#matrix-body')).toContainText('2A01');
+
+    // QR Projection modal opens with SVG and closes cleanly
+    await teacher.click('#project-join-btn');
+    await expect(teacher.locator('#qr-modal')).toBeVisible();
+    await expect(teacher.locator('#qr-modal-code')).toHaveText(code);
+    await expect(teacher.locator('#qr-modal-svg svg')).toHaveCount(1);
+    await teacher.click('#qr-modal-close');
+    await expect(teacher.locator('#qr-modal')).toBeHidden();
+
+    // End session and archive ended session
+    await teacher.click('#end-session-btn');
+    await teacher.click('#confirm-end-btn');
+    await expect(teacher.locator('#info-status')).toContainText('ENDED', { timeout: 10000 });
+    await expect(teacher.locator('#archive-sessions-btn')).toBeEnabled({ timeout: 10000 });
+    await teacher.click('#archive-sessions-btn');
+    await teacher.click('#confirm-archive-btn');
+    await expect(teacher.locator('#archive-result')).toContainText('已封存 1 堂課', { timeout: 10000 });
+    await expect(teacher.locator('#storage-summary')).toContainText('課堂 0 堂', { timeout: 10000 });
+
+    expect(pageErrors).toEqual([]);
+    expect(local404s).toEqual([]);
+    await context.close();
+  });
 });

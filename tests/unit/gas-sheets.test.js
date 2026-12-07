@@ -204,3 +204,70 @@ test('GAS teacher and student bundles work end-to-end via SheetsStore and enforc
   assert.ok(stateReads <= 3);
   assert.equal(fakes.sheets.get('ControlLogs').getLastRow() >= 4, true);
 });
+
+test('GAS getStorageStats and archiveEndedSessions move ended sessions to separate archive spreadsheet and reset live cache epoch', () => {
+  const fakes = createGasFakes({ teacherEmail: 'teacher@school.edu.hk', activeEmail: 'teacher@school.edu.hk' });
+  fakes.props.SPREADSHEET_ID = 'primary-ss';
+  fakes.props.TEACHER_EMAIL = 'teacher@school.edu.hk';
+
+  const teacherCtx = loadGasBundle(path.join(ROOT, 'backend/dist/teacher-app'), fakes);
+  const studentCtx = loadGasBundle(path.join(ROOT, 'backend/dist/student-app'), fakes);
+  teacherCtx.setupSheets();
+
+  const c1 = JSON.parse(teacherCtx.teacherApi('createSession', JSON.stringify({ className: '2A', activityId: 'MATH-POC-001' }))).data.session;
+  const j1 = JSON.parse(studentCtx.studentApi('joinSession', JSON.stringify({
+    joinCode: c1.join_code, className: '2A', studentNo: 1, activityId: 'MATH-POC-001'
+  }))).data;
+  studentCtx.studentApi('sync', JSON.stringify({
+    token: j1.token,
+    sessionId: c1.session_id,
+    ackStateVersion: 1,
+    answers: [{
+      eventId: 'ev_gas_arch_01', sectionId: 'A', questionId: 'A1', answer: '8',
+      correct: true, attempt: 1, durationMs: 800, clientTimestamp: '2026-12-06T14:00:00+08:00', observedStateVersion: 1
+    }]
+  }));
+
+  // Refuses archive while ACTIVE
+  const blocked = JSON.parse(teacherCtx.teacherApi('archiveEndedSessions', '{}'));
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.error.code, 'INVALID_REQUEST');
+
+  // End session & check storage stats
+  teacherCtx.teacherApi('endSession', JSON.stringify({ sessionId: c1.session_id }));
+  const statsBefore = JSON.parse(teacherCtx.teacherApi('getStorageStats', '{}'));
+  assert.equal(statsBefore.ok, true);
+  assert.equal(statsBefore.data.sessions, 1);
+  assert.equal(statsBefore.data.endedSessions, 1);
+  assert.equal(statsBefore.data.answers, 1);
+  assert.equal(statsBefore.data.archiveConfigured, false);
+
+  // Archive creates separate spreadsheet, saves ARCHIVE_SPREADSHEET_ID, and clears live sheets to header-only
+  const archRes = JSON.parse(teacherCtx.teacherApi('archiveEndedSessions', '{}'));
+  assert.equal(archRes.ok, true, JSON.stringify(archRes));
+  assert.equal(archRes.data.archivedSessions, 1);
+  assert.equal(archRes.data.archivedParticipants, 1);
+  assert.equal(archRes.data.archivedAnswers, 1);
+  assert.equal(archRes.data.remainingSessions, 0);
+  assert.ok(fakes.props.ARCHIVE_SPREADSHEET_ID);
+
+  const archSs = fakes.spreadsheetsById.get(fakes.props.ARCHIVE_SPREADSHEET_ID);
+  assert.ok(archSs);
+  assert.equal(archSs.getSheetByName('Sessions').getLastRow(), 2);
+  assert.equal(archSs.getSheetByName('Answers').getLastRow(), 2);
+
+  assert.equal(fakes.sheets.get('Sessions').getLastRow(), 1);
+  assert.equal(fakes.sheets.get('Participants').getLastRow(), 1);
+  assert.equal(fakes.sheets.get('Answers').getLastRow(), 1);
+  assert.equal(fakes.sheets.get('ClassroomState').getLastRow(), 1);
+  assert.equal(fakes.sheets.get('ControlLogs').getLastRow(), 1);
+
+  // Creating and using a brand-new session after archive works cleanly with new cache epoch
+  const c2 = JSON.parse(teacherCtx.teacherApi('createSession', JSON.stringify({ className: '2B', activityId: 'MATH-POC-001' }))).data.session;
+  const p2 = JSON.parse(teacherCtx.teacherApi('setGlobalPause', JSON.stringify({ sessionId: c2.session_id, paused: true })));
+  assert.equal(p2.ok, true);
+  assert.equal(p2.data.state.globalPaused, true);
+  const d2 = JSON.parse(teacherCtx.teacherApi('getDashboard', JSON.stringify({ sessionId: c2.session_id, answersCursor: 0 })));
+  assert.equal(d2.ok, true);
+  assert.equal(d2.data.answers.length, 0);
+});

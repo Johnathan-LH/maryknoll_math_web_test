@@ -238,6 +238,34 @@ select {
   gap: 16px;
 }
 
+.btn-sm {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.create-details {
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.details-summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--primary);
+  user-select: none;
+}
+
+.chk-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
 .info-kv {
   display: grid;
   grid-template-columns: 120px 1fr;
@@ -260,6 +288,51 @@ select {
   font-weight: 800;
   letter-spacing: 3px;
   color: var(--primary);
+}
+
+.storage-bar {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #f8fafc;
+  font-size: 12px;
+}
+
+.storage-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.storage-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.archive-confirm-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #fef3c7;
+}
+
+.archive-result {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #dcfce7;
+  color: #166534;
+  font-weight: 600;
 }
 
 .pause-row {
@@ -309,22 +382,104 @@ select {
   margin-top: 10px;
 }
 
+.area-c-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.btn-toggle-active {
+  background: #1e293b;
+  border-color: #1e293b;
+  color: #ffffff;
+}
+
+.btn-toggle-active:hover:not(:disabled) {
+  background: #0f172a;
+}
+
+.matrix-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  align-items: center;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.toolbar-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.pill-btn {
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--text);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pill-btn:hover {
+  background: #f1f5f9;
+}
+
+.pill-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
 .matrix-wrap {
-  overflow-x: auto;
+  overflow: auto;
+  max-height: 62vh;
+  border: 1px solid var(--border);
+  border-radius: 6px;
 }
 
 table.matrix {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 13px;
 }
 
 table.matrix th,
 table.matrix td {
-  border: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
   padding: 6px 8px;
   text-align: center;
   white-space: nowrap;
+}
+
+table.matrix thead {
+  position: sticky;
+  top: 0;
+  z-index: 4;
 }
 
 table.matrix th {
@@ -332,11 +487,90 @@ table.matrix th {
   font-weight: 700;
 }
 
+table.matrix th.col-student,
+table.matrix td.col-student {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: #ffffff;
+  font-weight: 700;
+  border-right: 2px solid #cbd5e1;
+}
+
+table.matrix thead th.col-student {
+  z-index: 5;
+  background: #f1f5f9;
+}
+
+table.matrix th.sec-tint-0 {
+  background: #eef2ff;
+  color: #1e3a8a;
+}
+
+table.matrix th.sec-tint-1 {
+  background: #ecfeff;
+  color: #155e75;
+}
+
+table.matrix th.sec-start,
+table.matrix td.sec-start {
+  border-left: 2px solid #94a3b8;
+}
+
+table.matrix th.q-head-th {
+  min-width: 54px;
+  padding: 4px;
+}
+
+.q-head-btn {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 2px 4px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--primary);
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.q-head-btn:hover {
+  background: rgba(29, 78, 216, 0.1);
+  text-decoration: underline;
+}
+
+table.matrix tr.matrix-acc-row th {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 6px;
+  background: #f8fafc;
+}
+
+table.matrix tr.matrix-acc-row th.acc-high {
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+table.matrix tr.matrix-acc-row th.acc-mid {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+table.matrix tr.matrix-acc-row th.acc-low {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
 td.cell-first-correct { background: #dcfce7; color: #15803d; font-weight: 700; cursor: pointer; }
 td.cell-retry-correct { background: #ffedd5; color: #c2410c; font-weight: 700; cursor: pointer; }
 td.cell-wrong { background: #fee2e2; color: #b91c1c; font-weight: 700; cursor: pointer; }
 td.cell-unanswered { background: #f3f4f6; color: #6b7280; }
 td.cell-locked { background: #e5e7eb; color: #4b5563; }
+
+.cell-selected {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
 
 .stats-kpis {
   display: grid;
@@ -365,11 +599,175 @@ td.cell-locked { background: #e5e7eb; color: #4b5563; }
 
 .detail-panel {
   margin-top: 12px;
-  padding: 12px;
+  padding: 12px 14px;
   border: 1px solid #93c5fd;
   border-radius: 8px;
   background: #eff6ff;
   font-size: 13px;
+}
+
+.detail-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.detail-std-ans {
+  margin-top: 4px;
+  color: #1e40af;
+  font-weight: 600;
+}
+
+.dist-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dist-item {
+  display: grid;
+  grid-template-columns: minmax(120px, 1.4fr) minmax(80px, 2fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.dist-bar-track {
+  height: 8px;
+  background: #dbeafe;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.dist-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #2563eb;
+}
+
+.dist-bar-fill.is-correct {
+  background: #16a34a;
+}
+
+.dist-bar-fill.is-wrong {
+  background: #dc2626;
+}
+
+td.q-text-cell {
+  white-space: normal;
+  text-align: left;
+  min-width: 190px;
+  max-width: 340px;
+}
+
+td.q-ans-cell {
+  white-space: normal;
+  text-align: left;
+  min-width: 110px;
+  max-width: 220px;
+}
+
+.rate-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.rate-bar {
+  width: 48px;
+  height: 6px;
+  background: #e5e7eb;
+  border-radius: 999px;
+  overflow: hidden;
+  display: inline-block;
+}
+
+.rate-bar-fill {
+  display: block;
+  height: 100%;
+  background: #16a34a;
+}
+
+.rate-bar-fill.is-mid {
+  background: #d97706;
+}
+
+.rate-bar-fill.is-low {
+  background: #dc2626;
+}
+
+.qr-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.qr-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.7);
+}
+
+.qr-modal-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 440px;
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  text-align: center;
+}
+
+.qr-modal-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  text-align: left;
+  gap: 12px;
+}
+
+.qr-modal-code-wrap {
+  margin-top: 12px;
+  padding: 10px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+}
+
+.qr-modal-code {
+  font-size: 46px;
+  font-weight: 900;
+  letter-spacing: 6px;
+  color: var(--primary);
+  line-height: 1.15;
+}
+
+.qr-modal-svg {
+  margin: 14px auto;
+  display: flex;
+  justify-content: center;
+}
+
+.qr-modal-svg svg {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.qr-modal-link-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
 }
 
 </style>
@@ -393,38 +791,67 @@ td.cell-locked { background: #e5e7eb; color: #4b5563; }
       <section class="card" id="area-a">
         <h2 style="margin-top:0;font-size:18px;">區域 A：課堂資訊</h2>
 
-        <form id="create-session-form" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border);">
-          <div>
-            <label for="new-class-name" style="display:block;font-size:12px;font-weight:600;">班別</label>
-            <input id="new-class-name" type="text" value="2A" style="width:90px;" required />
-          </div>
-          <div style="flex:1 1 200px;">
-            <label for="new-activity-id" style="display:block;font-size:12px;font-weight:600;">教材</label>
-            <select id="new-activity-id" style="width:100%;"></select>
-          </div>
-          <button type="submit" id="create-session-btn" class="btn btn-primary">建立新課堂</button>
-        </form>
+        <details id="create-session-details" class="create-details" open>
+          <summary class="details-summary">建立新課堂</summary>
+          <form id="create-session-form" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:10px;">
+            <div>
+              <label for="new-class-name" style="display:block;font-size:12px;font-weight:600;">班別</label>
+              <input id="new-class-name" type="text" value="2A" style="width:90px;" required />
+            </div>
+            <div style="flex:1 1 200px;">
+              <label for="new-activity-id" style="display:block;font-size:12px;font-weight:600;">教材</label>
+              <select id="new-activity-id" style="width:100%;"></select>
+            </div>
+            <button type="submit" id="create-session-btn" class="btn btn-primary">建立新課堂</button>
+          </form>
+        </details>
 
         <div style="margin-bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <label for="session-select" style="font-size:13px;font-weight:600;">切換課堂：</label>
           <select id="session-select" style="flex:1 1 220px;"></select>
+          <label id="show-all-sessions-wrap" class="chk-inline" hidden>
+            <input type="checkbox" id="show-all-sessions" />
+            <span id="show-all-sessions-label">顯示全部歷史課堂</span>
+          </label>
         </div>
 
         <dl class="info-kv" id="session-info-kv">
           <dt>班別</dt><dd id="info-class">—</dd>
           <dt>課堂名稱</dt><dd id="info-activity">—</dd>
-          <dt>課堂代碼</dt><dd><span id="info-join-code" class="join-code-big">—</span></dd>
+          <dt>課堂代碼</dt>
+          <dd>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <span id="info-join-code" class="join-code-big">—</span>
+              <button type="button" id="project-join-btn" class="btn btn-sm" disabled>放大投影 / QR Code</button>
+            </div>
+          </dd>
           <dt>學生加入連結</dt>
           <dd>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
               <a id="info-join-link" href="#" target="_blank" rel="noopener">—</a>
-              <button type="button" id="copy-link-btn" class="btn" style="padding:4px 8px;font-size:12px;" disabled>複製連結</button>
+              <button type="button" id="copy-link-btn" class="btn btn-sm" disabled>複製連結</button>
             </div>
           </dd>
           <dt>已加入人數</dt><dd id="info-joined-count">0</dd>
           <dt>課堂狀態</dt><dd><span id="info-status" class="badge">—</span></dd>
           <dt>最後更新</dt><dd id="info-updated-at">—</dd>
         </dl>
+
+        <div id="storage-bar" class="storage-bar">
+          <div class="storage-row">
+            <div class="storage-text">
+              <span id="storage-summary">儲存狀態：讀取中…</span>
+              <span id="storage-warn-badge" class="badge badge-warn" hidden>建議封存舊課堂</span>
+            </div>
+            <button type="button" id="archive-sessions-btn" class="btn btn-sm" disabled>封存已結束課堂</button>
+          </div>
+          <div id="archive-confirm-bar" class="archive-confirm-bar" hidden>
+            <span style="font-size:13px;font-weight:600;color:#92400e;">確定將所有已結束課堂搬移至歷史封存試算表？（現役試算表會隨即瘦身）</span>
+            <button type="button" id="confirm-archive-btn" class="btn btn-warn btn-sm">確認封存</button>
+            <button type="button" id="cancel-archive-btn" class="btn btn-sm">取消</button>
+          </div>
+          <div id="archive-result" class="archive-result" hidden></div>
+        </div>
       </section>
 
       <!-- 區域 B：課堂控制中心 -->
@@ -469,14 +896,29 @@ td.cell-locked { background: #e5e7eb; color: #4b5563; }
 
     <!-- 區域 C：學生作答矩陣 -->
     <section class="card" id="area-c">
-      <h2 style="margin-top:0;font-size:18px;">區域 C：學生作答矩陣</h2>
+      <div class="area-c-header">
+        <h2 style="margin:0;font-size:18px;">區域 C：學生作答矩陣</h2>
+        <button type="button" id="toggle-anon-btn" class="btn btn-sm" aria-pressed="false">匿名投影模式</button>
+      </div>
+
+      <div class="matrix-toolbar">
+        <div class="toolbar-group">
+          <span class="toolbar-label">顯示題組：</span>
+          <div id="section-filter-bar" class="filter-pills"></div>
+        </div>
+        <div class="toolbar-group">
+          <span class="toolbar-label">篩選學生：</span>
+          <div id="student-filter-bar" class="filter-pills"></div>
+        </div>
+      </div>
+
       <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
         圖例：<span class="badge badge-ok">✓ 首次正確</span>
         <span class="badge badge-warn">重試✓ 重試後正確</span>
         <span class="badge badge-danger">× 錯誤</span>
         <span class="badge">未答</span>
         <span class="badge">🔒 Section 鎖定</span>
-        （點擊儲存格可查看詳細作答紀錄）
+        （點擊題號查看題目與選項分布；點擊儲存格查看學生作答紀錄）
       </div>
       <div class="matrix-wrap">
         <table class="matrix" id="matrix-table">
@@ -503,15 +945,41 @@ td.cell-locked { background: #e5e7eb; color: #4b5563; }
           <thead>
             <tr>
               <th>題號</th>
+              <th>題目內容</th>
+              <th>標準答案</th>
               <th>作答人數</th>
               <th>首次答對率</th>
               <th>最終答對率</th>
+              <th>最常見錯答</th>
             </tr>
           </thead>
           <tbody id="question-stats-body"></tbody>
         </table>
       </div>
     </section>
+  </div>
+
+  <!-- 加入課堂放大投影 / QR Code 彈窗 -->
+  <div id="qr-modal" class="qr-modal" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title" hidden>
+    <div id="qr-modal-backdrop" class="qr-modal-backdrop"></div>
+    <div class="qr-modal-card">
+      <div class="qr-modal-top">
+        <div>
+          <h3 id="qr-modal-title" style="margin:0;font-size:20px;">掃碼加入課堂</h3>
+          <div id="qr-modal-meta" style="font-size:14px;color:var(--muted);margin-top:2px;"></div>
+        </div>
+        <button type="button" id="qr-modal-close" class="btn btn-sm">關閉 ✕</button>
+      </div>
+      <div class="qr-modal-code-wrap">
+        <div style="font-size:13px;color:var(--muted);">6 位數課堂代碼</div>
+        <div id="qr-modal-code" class="qr-modal-code">—</div>
+      </div>
+      <div id="qr-modal-svg" class="qr-modal-svg"></div>
+      <div class="qr-modal-link-row">
+        <a id="qr-modal-url" href="#" target="_blank" rel="noopener" style="font-size:13px;word-break:break-all;">—</a>
+        <button type="button" id="qr-modal-copy" class="btn btn-sm">複製連結</button>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -641,52 +1109,82 @@ var CLT_ACTIVITIES = [
           {
             "id": "A1",
             "text": "證明 1. 虛線 GP 是？",
-            "answer": "r"
+            "answer": "r",
+            "answerLabel": "半徑 r",
+            "options": {
+              "d": "直徑",
+              "r": "半徑 r",
+              "c": "弦"
+            }
           },
           {
             "id": "A2",
             "text": "證明 2. 水平邊 GQ 的長是？",
-            "answer": "xh"
+            "answer": "xh",
+            "answerLabel": "x − h",
+            "options": {
+              "xh": "x − h",
+              "sum": "x + h",
+              "yk": "y − k"
+            }
           },
           {
             "id": "A3",
             "text": "證明 3. 鉛垂邊 QP 的長是？",
-            "answer": "yk"
+            "answer": "yk",
+            "answerLabel": "y − k",
+            "options": {
+              "yk": "y − k",
+              "sum": "y + k",
+              "xh": "x − h"
+            }
           },
           {
             "id": "A4",
             "text": "證明 4. 畢氏定理標準式是？",
-            "answer": "std"
+            "answer": "std",
+            "answerLabel": "(x − h)² + (y − k)² = r²",
+            "options": {
+              "std": "(x − h)² + (y − k)² = r²",
+              "nor": "(x − h)² + (y − k)² = r",
+              "diff": "(x − h)² − (y − k)² = r²"
+            }
           },
           {
             "id": "A5",
             "text": "練習 (a) 圓心 (0, 0)，半徑 3",
-            "answer": "(0,0),r=3"
+            "answer": "(0,0),r=3",
+            "answerLabel": "圓心 (0, 0)，半徑 r = 3"
           },
           {
             "id": "A6",
             "text": "練習 (b) 圓心 (1, 7)，半徑 6",
-            "answer": "(1,7),r=6"
+            "answer": "(1,7),r=6",
+            "answerLabel": "圓心 (1, 7)，半徑 r = 6"
           },
           {
             "id": "A7",
             "text": "練習 (c) 圓心 (−2, 5)，半徑 10",
-            "answer": "(-2,5),r=10"
+            "answer": "(-2,5),r=10",
+            "answerLabel": "圓心 (−2, 5)，半徑 r = 10"
           },
           {
             "id": "A8",
             "text": "練習 (d) (x−4)²+(y−8)²=144 讀圓心半徑",
-            "answer": "(4,8),r=12"
+            "answer": "(4,8),r=12",
+            "answerLabel": "圓心 (4, 8)，半徑 r = 12"
           },
           {
             "id": "A9",
             "text": "練習 (e) x²+(y+6)²=9 讀圓心半徑",
-            "answer": "(0,-6),r=3"
+            "answer": "(0,-6),r=3",
+            "answerLabel": "圓心 (0, −6)，半徑 r = 3"
           },
           {
             "id": "A10",
             "text": "練習 (f) 4(x−2)²+4(y+5)²=64 讀圓心半徑",
-            "answer": "(2,-5),r=4"
+            "answer": "(2,-5),r=4",
+            "answerLabel": "圓心 (2, −5)，半徑 r = 4"
           }
         ]
       },
@@ -697,27 +1195,47 @@ var CLT_ACTIVITIES = [
           {
             "id": "B1",
             "text": "相切時圓心到直線的距離與半徑關係",
-            "answer": "eq"
+            "answer": "eq",
+            "answerLabel": "距離等於半徑",
+            "options": {
+              "lt": "距離小於半徑",
+              "eq": "距離等於半徑",
+              "gt": "距離大於半徑"
+            }
           },
           {
             "id": "B2",
             "text": "水平切線切點 x 坐標等於？",
-            "answer": "h"
+            "answer": "h",
+            "answerLabel": "圓心的 x，也就是 h",
+            "options": {
+              "h": "圓心的 x，也就是 h",
+              "k": "圓心的 y，也就是 k",
+              "r": "半徑 r"
+            }
           },
           {
             "id": "B3",
             "text": "鉛垂切線切點 y 坐標等於？",
-            "answer": "k"
+            "answer": "k",
+            "answerLabel": "k",
+            "options": {
+              "h": "h",
+              "k": "k",
+              "r": "r"
+            }
           },
           {
             "id": "B4",
             "text": "(x−1)²+(y+2)²=9 兩條水平切線 y",
-            "answer": "y=1,-5"
+            "answer": "y=1,-5",
+            "answerLabel": "y = 1 及 y = −5"
           },
           {
             "id": "B5",
             "text": "鉛垂線 x=4 切圓之切點坐標",
-            "answer": "(4,-2)"
+            "answer": "(4,-2)",
+            "answerLabel": "(4, −2)"
           }
         ]
       },
@@ -728,7 +1246,14 @@ var CLT_ACTIVITIES = [
           {
             "id": "C1",
             "text": "歸納一般式 x²+y²+Dx+Ey+F=0 圓心公式",
-            "answer": "neghalf"
+            "answer": "neghalf",
+            "answerLabel": "(D/−2, E/−2)",
+            "options": {
+              "de": "(D, E)",
+              "half": "(D/2, E/2)",
+              "neghalf": "(D/−2, E/−2)",
+              "neg": "(−D, −E)"
+            }
           }
         ]
       },
@@ -739,7 +1264,8 @@ var CLT_ACTIVITIES = [
           {
             "id": "D1",
             "text": "2012 DSE Q17(a) 圓 C 方程標準式",
-            "answer": "(6,10),r=10"
+            "answer": "(6,10),r=10",
+            "answerLabel": "圓心 (6, 10)，半徑 r = 10"
           }
         ]
       },
@@ -750,12 +1276,19 @@ var CLT_ACTIVITIES = [
           {
             "id": "E1",
             "text": "2026 DSE Q16(a) 圓 C 方程標準式",
-            "answer": "(-6,9),r2=170"
+            "answer": "(-6,9),r2=170",
+            "answerLabel": "圓心 (−6, 9)，r² = 170"
           },
           {
             "id": "E2",
             "text": "2026 DSE Q16(b) ΔHPR 是否直角三角形",
-            "answer": "no"
+            "answer": "no",
+            "answerLabel": "不是",
+            "options": {
+              "yes-h": "是，直角在 H",
+              "yes-p": "是，直角在 P 或 R",
+              "no": "不是"
+            }
           }
         ]
       }
@@ -772,9 +1305,604 @@ if (typeof module !== 'undefined' && module.exports) {
 
 </script>
   <script>
+/* Classroom Live Tracker V0.1 — Zero-dependency QR Code SVG Generator (ISO/IEC 18004, Level L, V1-V14) */
+var CLTQrCode = (function () {
+  'use strict';
+
+  // GF(256) with primitive polynomial 0x11d (285)
+  var GF_EXP = new Array(512);
+  var GF_LOG = new Array(256);
+  (function initGf() {
+    var x = 1;
+    for (var i = 0; i < 255; i++) {
+      GF_EXP[i] = x;
+      GF_LOG[x] = i;
+      x <<= 1;
+      if (x & 0x100) x ^= 0x11d;
+    }
+    for (var j = 255; j < 512; j++) {
+      GF_EXP[j] = GF_EXP[j - 255];
+    }
+    GF_LOG[0] = 0;
+  })();
+
+  function gfMul(a, b) {
+    if (a === 0 || b === 0) return 0;
+    return GF_EXP[GF_LOG[a] + GF_LOG[b]];
+  }
+
+  function polyMul(p, q) {
+    var res = new Array(p.length + q.length - 1);
+    for (var i = 0; i < res.length; i++) res[i] = 0;
+    for (var j = 0; j < p.length; j++) {
+      for (var k = 0; k < q.length; k++) {
+        res[j + k] ^= gfMul(p[j], q[k]);
+      }
+    }
+    return res;
+  }
+
+  function rsGeneratorPoly(ecLen) {
+    var poly = [1];
+    for (var i = 0; i < ecLen; i++) {
+      poly = polyMul(poly, [1, GF_EXP[i]]);
+    }
+    return poly;
+  }
+
+  function rsComputeEc(dataBytes, ecLen) {
+    var gen = rsGeneratorPoly(ecLen);
+    var buf = dataBytes.slice();
+    for (var i = 0; i < ecLen; i++) buf.push(0);
+    for (var j = 0; j < dataBytes.length; j++) {
+      var coef = buf[j];
+      if (coef !== 0) {
+        for (var k = 0; k < gen.length; k++) {
+          buf[j + k] ^= gfMul(gen[k], coef);
+        }
+      }
+    }
+    return buf.slice(dataBytes.length);
+  }
+
+  // Error Correction Level L specs for Versions 1..14
+  // [version, dataCapBytes, ecPerBlock, g1Count, g1DataBytes, g2Count, g2DataBytes]
+  var L_SPECS = [
+    null,
+    [1, 19, 7, 1, 19, 0, 0],
+    [2, 34, 10, 1, 34, 0, 0],
+    [3, 55, 15, 1, 55, 0, 0],
+    [4, 80, 20, 1, 80, 0, 0],
+    [5, 108, 26, 1, 108, 0, 0],
+    [6, 136, 18, 2, 68, 0, 0],
+    [7, 156, 20, 2, 78, 0, 0],
+    [8, 194, 24, 2, 97, 0, 0],
+    [9, 232, 30, 2, 116, 0, 0],
+    [10, 274, 18, 2, 68, 2, 69],
+    [11, 324, 20, 4, 81, 0, 0],
+    [12, 370, 24, 2, 92, 2, 93],
+    [13, 428, 26, 4, 107, 0, 0],
+    [14, 461, 30, 3, 115, 1, 116]
+  ];
+
+  var ALIGN_POS = [
+    null,
+    [],
+    [6, 18],
+    [6, 22],
+    [6, 26],
+    [6, 30],
+    [6, 34],
+    [6, 22, 38],
+    [6, 24, 42],
+    [6, 26, 46],
+    [6, 28, 50],
+    [6, 30, 54],
+    [6, 32, 58],
+    [6, 34, 62],
+    [6, 26, 46, 66]
+  ];
+
+  function toUtf8Bytes(str) {
+    var s = String(str === undefined || str === null ? '' : str);
+    var out = [];
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c < 0x80) {
+        out.push(c);
+      } else if (c < 0x800) {
+        out.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+      } else if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
+        var c2 = s.charCodeAt(++i);
+        var cp = 0x10000 + (((c & 0x3ff) << 10) | (c2 & 0x3ff));
+        out.push(
+          0xf0 | (cp >> 18),
+          0x80 | ((cp >> 12) & 0x3f),
+          0x80 | ((cp >> 6) & 0x3f),
+          0x80 | (cp & 0x3f)
+        );
+      } else {
+        out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+      }
+    }
+    return out;
+  }
+
+  function pickVersion(byteLen) {
+    for (var v = 1; v < L_SPECS.length; v++) {
+      var ccBits = v <= 9 ? 8 : 16;
+      var headerBits = 4 + ccBits;
+      var neededBytes = Math.ceil((headerBits + byteLen * 8) / 8);
+      if (neededBytes <= L_SPECS[v][1]) {
+        return v;
+      }
+    }
+    throw new Error('QR 資料過長，超過 V14 上限');
+  }
+
+  function buildDataCodewords(bytes, version) {
+    var spec = L_SPECS[version];
+    var cap = spec[1];
+    var ccBits = version <= 9 ? 8 : 16;
+    var bits = [];
+
+    function pushBits(val, len) {
+      for (var i = len - 1; i >= 0; i--) {
+        bits.push((val >>> i) & 1);
+      }
+    }
+
+    // Byte mode = 0100
+    pushBits(4, 4);
+    pushBits(bytes.length, ccBits);
+    for (var i = 0; i < bytes.length; i++) {
+      pushBits(bytes[i], 8);
+    }
+
+    var maxBits = cap * 8;
+    var term = Math.min(4, maxBits - bits.length);
+    pushBits(0, term);
+    while (bits.length % 8 !== 0) bits.push(0);
+
+    var codewords = [];
+    for (var b = 0; b < bits.length; b += 8) {
+      var byteVal = 0;
+      for (var k = 0; k < 8; k++) {
+        byteVal = (byteVal << 1) | bits[b + k];
+      }
+      codewords.push(byteVal);
+    }
+
+    var pads = [0xec, 0x11];
+    var pIdx = 0;
+    while (codewords.length < cap) {
+      codewords.push(pads[pIdx % 2]);
+      pIdx += 1;
+    }
+    return codewords;
+  }
+
+  function buildFinalBits(dataCw, version) {
+    var spec = L_SPECS[version];
+    var ecLen = spec[2];
+    var g1Count = spec[3];
+    var g1Len = spec[4];
+    var g2Count = spec[5];
+    var g2Len = spec[6];
+
+    var dataBlocks = [];
+    var ecBlocks = [];
+    var offset = 0;
+    var i;
+    for (i = 0; i < g1Count; i++) {
+      var blk1 = dataCw.slice(offset, offset + g1Len);
+      offset += g1Len;
+      dataBlocks.push(blk1);
+      ecBlocks.push(rsComputeEc(blk1, ecLen));
+    }
+    for (i = 0; i < g2Count; i++) {
+      var blk2 = dataCw.slice(offset, offset + g2Len);
+      offset += g2Len;
+      dataBlocks.push(blk2);
+      ecBlocks.push(rsComputeEc(blk2, ecLen));
+    }
+
+    var out = [];
+    var maxDataLen = Math.max(g1Len, g2Len);
+    for (i = 0; i < maxDataLen; i++) {
+      for (var b = 0; b < dataBlocks.length; b++) {
+        if (i < dataBlocks[b].length) out.push(dataBlocks[b][i]);
+      }
+    }
+    for (i = 0; i < ecLen; i++) {
+      for (var e = 0; e < ecBlocks.length; e++) {
+        out.push(ecBlocks[e][i]);
+      }
+    }
+
+    var bitStream = [];
+    for (i = 0; i < out.length; i++) {
+      for (var bit = 7; bit >= 0; bit--) {
+        bitStream.push((out[i] >>> bit) & 1);
+      }
+    }
+    // Remainder bits for V2..V6: 7, V14..V20: 3, V7..V13: 0
+    var rem = (version >= 2 && version <= 6) ? 7 : (version >= 14 ? 3 : 0);
+    for (i = 0; i < rem; i++) bitStream.push(0);
+    return bitStream;
+  }
+
+  function createEmptyMatrix(size) {
+    var m = [];
+    var f = [];
+    for (var r = 0; r < size; r++) {
+      var rowM = [];
+      var rowF = [];
+      for (var c = 0; c < size; c++) {
+        rowM.push(0);
+        rowF.push(false);
+      }
+      m.push(rowM);
+      f.push(rowF);
+    }
+    return { modules: m, isFunc: f, size: size };
+  }
+
+  function setFunc(grid, r, c, val) {
+    if (r >= 0 && r < grid.size && c >= 0 && c < grid.size) {
+      grid.modules[r][c] = val ? 1 : 0;
+      grid.isFunc[r][c] = true;
+    }
+  }
+
+  function drawFinder(grid, topR, leftC) {
+    for (var dr = -1; dr <= 7; dr++) {
+      for (var dc = -1; dc <= 7; dc++) {
+        var r = topR + dr;
+        var c = leftC + dc;
+        if (r < 0 || r >= grid.size || c < 0 || c >= grid.size) continue;
+        var inBox = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+        var val = 0;
+        if (inBox) {
+          var dist = Math.max(Math.abs(dr - 3), Math.abs(dc - 3));
+          val = (dist !== 2) ? 1 : 0;
+        }
+        setFunc(grid, r, c, val);
+      }
+    }
+  }
+
+  function drawAlignment(grid, centerR, centerC) {
+    for (var dr = -2; dr <= 2; dr++) {
+      for (var dc = -2; dc <= 2; dc++) {
+        var dist = Math.max(Math.abs(dr), Math.abs(dc));
+        setFunc(grid, centerR + dr, centerC + dc, dist !== 1 ? 1 : 0);
+      }
+    }
+  }
+
+  function bch15Format(data5) {
+    var d = data5 << 10;
+    var gen = 0x537;
+    for (var i = 4; i >= 0; i--) {
+      if (d & (1 << (i + 10))) {
+        d ^= (gen << i);
+      }
+    }
+    return ((data5 << 10) | d) ^ 0x5412;
+  }
+
+  function bch18Version(ver) {
+    var d = ver << 12;
+    var gen = 0x1f25;
+    for (var i = 5; i >= 0; i--) {
+      if (d & (1 << (i + 12))) {
+        d ^= (gen << i);
+      }
+    }
+    return (ver << 12) | d;
+  }
+
+  function drawFunctionPatterns(grid, version) {
+    var sz = grid.size;
+    drawFinder(grid, 0, 0);
+    drawFinder(grid, 0, sz - 7);
+    drawFinder(grid, sz - 7, 0);
+
+    // Timing patterns
+    for (var i = 8; i < sz - 8; i++) {
+      var bit = (i % 2 === 0) ? 1 : 0;
+      setFunc(grid, 6, i, bit);
+      setFunc(grid, i, 6, bit);
+    }
+
+    // Alignment patterns
+    var pos = ALIGN_POS[version];
+    for (var rIdx = 0; rIdx < pos.length; rIdx++) {
+      for (var cIdx = 0; cIdx < pos.length; cIdx++) {
+        var r = pos[rIdx];
+        var c = pos[cIdx];
+        if ((r === 6 && c === 6) || (r === 6 && c === sz - 7) || (r === sz - 7 && c === 6)) {
+          continue;
+        }
+        drawAlignment(grid, r, c);
+      }
+    }
+
+    // Dark module
+    setFunc(grid, 4 * version + 9, 8, 1);
+
+    // Reserve format info cells
+    for (var k = 0; k < 9; k++) {
+      if (k !== 6) {
+        setFunc(grid, 8, k, 0);
+        setFunc(grid, k, 8, 0);
+      }
+    }
+    for (var m = 0; m < 8; m++) {
+      setFunc(grid, 8, sz - 1 - m, 0);
+      if (m < 7) setFunc(grid, sz - 1 - m, 8, 0);
+    }
+
+    // Version info for V >= 7
+    if (version >= 7) {
+      var vBits = bch18Version(version);
+      for (var vi = 0; vi < 18; vi++) {
+        var bVal = (vBits >>> vi) & 1;
+        var a = Math.floor(vi / 3);
+        var b = vi % 3;
+        setFunc(grid, a, sz - 11 + b, bVal);
+        setFunc(grid, sz - 11 + b, a, bVal);
+      }
+    }
+  }
+
+  function placeDataBits(grid, bits) {
+    var sz = grid.size;
+    var bitIdx = 0;
+    var up = true;
+    for (var right = sz - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (var step = 0; step < sz; step++) {
+        var r = up ? (sz - 1 - step) : step;
+        for (var dx = 0; dx < 2; dx++) {
+          var c = right - dx;
+          if (!grid.isFunc[r][c]) {
+            grid.modules[r][c] = bitIdx < bits.length ? bits[bitIdx++] : 0;
+          }
+        }
+      }
+      up = !up;
+    }
+  }
+
+  function maskBit(maskId, r, c) {
+    if (maskId === 0) return ((r + c) % 2) === 0;
+    if (maskId === 1) return (r % 2) === 0;
+    if (maskId === 2) return (c % 3) === 0;
+    if (maskId === 3) return ((r + c) % 3) === 0;
+    if (maskId === 4) return ((Math.floor(r / 2) + Math.floor(c / 3)) % 2) === 0;
+    if (maskId === 5) return (((r * c) % 2) + ((r * c) % 3)) === 0;
+    if (maskId === 6) return ((((r * c) % 2) + ((r * c) % 3)) % 2) === 0;
+    return ((((r + c) % 2) + ((r * c) % 3)) % 2) === 0;
+  }
+
+  function applyFormatInfo(grid, maskId) {
+    // EC Level L = 01
+    var fmt = bch15Format((1 << 3) | maskId);
+    var sz = grid.size;
+    for (var i = 0; i <= 5; i++) setFunc(grid, 8, i, (fmt >>> i) & 1);
+    setFunc(grid, 8, 7, (fmt >>> 6) & 1);
+    setFunc(grid, 8, 8, (fmt >>> 7) & 1);
+    setFunc(grid, 7, 8, (fmt >>> 8) & 1);
+    for (var j = 9; j < 15; j++) setFunc(grid, 14 - j, 8, (fmt >>> j) & 1);
+
+    for (var k = 0; k < 8; k++) setFunc(grid, 8, sz - 1 - k, (fmt >>> k) & 1);
+    for (var m = 8; m < 15; m++) setFunc(grid, sz - 15 + m, 8, (fmt >>> m) & 1);
+    setFunc(grid, sz - 8, 8, 1);
+  }
+
+  function cloneModules(grid) {
+    var out = [];
+    for (var r = 0; r < grid.size; r++) out.push(grid.modules[r].slice());
+    return out;
+  }
+
+  function scoreMask(mods) {
+    var sz = mods.length;
+    var penalty = 0;
+    var r, c;
+
+    // Rule 1: 5+ consecutive same-color modules
+    for (r = 0; r < sz; r++) {
+      var runR = 1;
+      var runC = 1;
+      for (c = 1; c < sz; c++) {
+        if (mods[r][c] === mods[r][c - 1]) runR++;
+        else {
+          if (runR >= 5) penalty += 3 + (runR - 5);
+          runR = 1;
+        }
+        if (mods[c][r] === mods[c - 1][r]) runC++;
+        else {
+          if (runC >= 5) penalty += 3 + (runC - 5);
+          runC = 1;
+        }
+      }
+      if (runR >= 5) penalty += 3 + (runR - 5);
+      if (runC >= 5) penalty += 3 + (runC - 5);
+    }
+
+    // Rule 2: 2x2 blocks
+    for (r = 0; r < sz - 1; r++) {
+      for (c = 0; c < sz - 1; c++) {
+        var v = mods[r][c];
+        if (v === mods[r][c + 1] && v === mods[r + 1][c] && v === mods[r + 1][c + 1]) {
+          penalty += 3;
+        }
+      }
+    }
+
+    // Rule 3: 1:1:3:1:1 finder-like patterns
+    function hasPattern(arr, idx) {
+      if (idx + 10 >= arr.length) return false;
+      var p1 = arr[idx] === 1 && arr[idx + 1] === 0 && arr[idx + 2] === 1 && arr[idx + 3] === 1 &&
+        arr[idx + 4] === 1 && arr[idx + 5] === 0 && arr[idx + 6] === 1 &&
+        arr[idx + 7] === 0 && arr[idx + 8] === 0 && arr[idx + 9] === 0 && arr[idx + 10] === 0;
+      var p2 = arr[idx] === 0 && arr[idx + 1] === 0 && arr[idx + 2] === 0 && arr[idx + 3] === 0 &&
+        arr[idx + 4] === 1 && arr[idx + 5] === 0 && arr[idx + 6] === 1 &&
+        arr[idx + 7] === 1 && arr[idx + 8] === 1 && arr[idx + 9] === 0 && arr[idx + 10] === 1;
+      return p1 || p2;
+    }
+    var colArr = new Array(sz);
+    for (r = 0; r < sz; r++) {
+      for (c = 0; c < sz; c++) colArr[c] = mods[c][r];
+      for (c = 0; c <= sz - 11; c++) {
+        if (hasPattern(mods[r], c)) penalty += 40;
+        if (hasPattern(colArr, c)) penalty += 40;
+      }
+    }
+
+    // Rule 4: dark ratio
+    var dark = 0;
+    for (r = 0; r < sz; r++) {
+      for (c = 0; c < sz; c++) dark += mods[r][c];
+    }
+    var pct = (dark * 100) / (sz * sz);
+    var k5 = Math.floor(Math.abs(pct - 50) / 5);
+    penalty += k5 * 10;
+
+    return penalty;
+  }
+
+  function encode(text) {
+    var bytes = toUtf8Bytes(text);
+    var version = pickVersion(bytes.length);
+    var dataCw = buildDataCodewords(bytes, version);
+    var finalBits = buildFinalBits(dataCw, version);
+    var size = 17 + 4 * version;
+
+    var baseGrid = createEmptyMatrix(size);
+    drawFunctionPatterns(baseGrid, version);
+    placeDataBits(baseGrid, finalBits);
+
+    var bestModules = null;
+    var bestScore = Infinity;
+
+    for (var maskId = 0; maskId < 8; maskId++) {
+      var candidate = {
+        size: size,
+        isFunc: baseGrid.isFunc,
+        modules: cloneModules(baseGrid)
+      };
+      for (var r = 0; r < size; r++) {
+        for (var c = 0; c < size; c++) {
+          if (!candidate.isFunc[r][c] && maskBit(maskId, r, c)) {
+            candidate.modules[r][c] ^= 1;
+          }
+        }
+      }
+      applyFormatInfo(candidate, maskId);
+      var s = scoreMask(candidate.modules);
+      if (s < bestScore) {
+        bestScore = s;
+        bestModules = candidate.modules;
+      }
+    }
+
+    return {
+      version: version,
+      size: size,
+      modules: bestModules
+    };
+  }
+
+  function toSvg(text, sizePx) {
+    var qr = encode(text);
+    var quiet = 4;
+    var viewSize = qr.size + quiet * 2;
+    var px = typeof sizePx === 'number' && sizePx > 0 ? sizePx : 260;
+    var dParts = [];
+    for (var r = 0; r < qr.size; r++) {
+      for (var c = 0; c < qr.size; c++) {
+        if (qr.modules[r][c]) {
+          dParts.push('M' + (c + quiet) + ',' + (r + quiet) + 'h1v1h-1z');
+        }
+      }
+    }
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + viewSize + ' ' + viewSize +
+      '" width="' + px + '" height="' + px + '" role="img" aria-label="課堂加入 QR Code" shape-rendering="crispEdges">' +
+      '<rect width="' + viewSize + '" height="' + viewSize + '" fill="#ffffff"/>' +
+      '<path d="' + dParts.join('') + '" fill="#111827"/>' +
+      '</svg>';
+  }
+
+  return {
+    encode: encode,
+    toSvg: toSvg
+  };
+})();
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = CLTQrCode;
+}
+
+</script>
+  <script>
 /* Classroom Live Tracker V0.1 — Teacher Dashboard Pure Stats & CSV Helpers */
 var CLTStats = (function () {
   'use strict';
+
+  function buildQuestionMetaMap(activity) {
+    var map = Object.create(null);
+    if (!activity || !Array.isArray(activity.sections)) return map;
+    for (var i = 0; i < activity.sections.length; i++) {
+      var sec = activity.sections[i];
+      var qs = (sec && sec.questions) || [];
+      for (var j = 0; j < qs.length; j++) {
+        var q = qs[j];
+        if (!q || !q.id) continue;
+        map[q.id] = {
+          id: q.id,
+          text: q.text || '',
+          answer: q.answer,
+          answerLabel: q.answerLabel || '',
+          options: q.options || null,
+          sectionId: sec.id || q.id.charAt(0),
+          sectionTitle: sec.title || ('Section ' + (sec.id || q.id.charAt(0)))
+        };
+      }
+    }
+    return map;
+  }
+
+  function formatAnswerDisplay(rawAnswer, qMeta) {
+    var raw = String(rawAnswer === undefined || rawAnswer === null ? '' : rawAnswer);
+    if (!raw) return '（空白）';
+    if (qMeta && qMeta.options && Object.prototype.hasOwnProperty.call(qMeta.options, raw)) {
+      return String(qMeta.options[raw]);
+    }
+    var disp = raw.replace(/\b_\b/g, '未填').replace(/^_\s*,/g, '未填,').replace(/,\s*_$/g, ',未填');
+    var mR = disp.match(/^\(([^,]+),([^)]+)\),r=(.+)$/);
+    if (mR) {
+      return '圓心 (' + mR[1] + ', ' + mR[2] + ')，r = ' + mR[3];
+    }
+    var mR2 = disp.match(/^\(([^,]+),([^)]+)\),r2=(.+)$/);
+    if (mR2) {
+      return '圓心 (' + mR2[1] + ', ' + mR2[2] + ')，r² = ' + mR2[3];
+    }
+    var mY = disp.match(/^y=([^,]+),(.+)$/);
+    if (mY) {
+      return 'y = ' + mY[1] + ', ' + mY[2];
+    }
+    return raw;
+  }
+
+  function formatCorrectAnswer(qMeta) {
+    if (!qMeta) return '—';
+    if (qMeta.answerLabel) return String(qMeta.answerLabel);
+    return formatAnswerDisplay(qMeta.answer, qMeta);
+  }
 
   function computeDashboardStats(params) {
     var participants = params.participants || [];
@@ -916,6 +2044,7 @@ var CLTStats = (function () {
       var finalCorrect = 0;
       var firstCorrect = 0;
       var wrongOnly = 0;
+      var distMap = Object.create(null);
       for (var r = 0; r < rows.length; r++) {
         var c = rows[r].cells[qId];
         if (c && c.data) {
@@ -923,8 +2052,51 @@ var CLTStats = (function () {
           if (c.data.finalCorrect) finalCorrect += 1;
           else wrongOnly += 1;
           if (c.data.firstCorrect) firstCorrect += 1;
+
+          var studentSeenAns = Object.create(null);
+          var atts = c.data.attempts || [];
+          for (var ai = 0; ai < atts.length; ai++) {
+            var aRec = atts[ai];
+            var ansKey = String(aRec.answer === undefined || aRec.answer === null ? '' : aRec.answer);
+            if (!distMap[ansKey]) {
+              distMap[ansKey] = {
+                answer: ansKey,
+                correct: Boolean(aRec.correct),
+                studentCount: 0,
+                attemptCount: 0
+              };
+            }
+            if (aRec.correct) distMap[ansKey].correct = true;
+            distMap[ansKey].attemptCount += 1;
+            if (!studentSeenAns[ansKey]) {
+              studentSeenAns[ansKey] = true;
+              distMap[ansKey].studentCount += 1;
+            }
+          }
         }
       }
+      var distKeys = Object.keys(distMap);
+      var answerDistribution = [];
+      for (var dk = 0; dk < distKeys.length; dk++) {
+        answerDistribution.push(distMap[distKeys[dk]]);
+      }
+      answerDistribution.sort(function (a, b) {
+        if (b.studentCount !== a.studentCount) return b.studentCount - a.studentCount;
+        if (b.attemptCount !== a.attemptCount) return b.attemptCount - a.attemptCount;
+        return String(a.answer).localeCompare(String(b.answer));
+      });
+      var topWrongAnswer = null;
+      for (var di = 0; di < answerDistribution.length; di++) {
+        if (!answerDistribution[di].correct) {
+          topWrongAnswer = {
+            answer: answerDistribution[di].answer,
+            studentCount: answerDistribution[di].studentCount,
+            attemptCount: answerDistribution[di].attemptCount
+          };
+          break;
+        }
+      }
+
       var wrongOrRetry = attempted - firstCorrect;
       var qStat = {
         questionId: qId,
@@ -933,7 +2105,9 @@ var CLTStats = (function () {
         firstCorrectCount: firstCorrect,
         wrongOnlyCount: wrongOnly,
         correctRate: attempted > 0 ? (finalCorrect / attempted) : null,
-        firstTryRate: attempted > 0 ? (firstCorrect / attempted) : null
+        firstTryRate: attempted > 0 ? (firstCorrect / attempted) : null,
+        answerDistribution: answerDistribution,
+        topWrongAnswer: topWrongAnswer
       };
       questionStats.push(qStat);
       if (attempted > 0) {
@@ -978,7 +2152,7 @@ var CLTStats = (function () {
     return s;
   }
 
-  function buildSessionCsv(stats, questionIds) {
+  function buildSessionCsv(stats, questionIds, questionMetaMap) {
     var qIds = questionIds || ['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3'];
     var headers = ['學號', '完成題數', '總題數', '首次答對率', '最終答對率', '最後同步時間', '已確認版本'];
     for (var i = 0; i < qIds.length; i++) {
@@ -1000,9 +2174,16 @@ var CLTStats = (function () {
         row.participant.last_acknowledged_state_version || 0
       ];
       for (var q = 0; q < qIds.length; q++) {
-        var c = row.cells[qIds[q]];
+        var qid = qIds[q];
+        var c = row.cells[qid];
+        var ansCell = '';
+        if (c && c.data) {
+          ansCell = questionMetaMap
+            ? formatAnswerDisplay(c.data.latestAnswer, questionMetaMap[qid])
+            : c.data.latestAnswer;
+        }
         line.push(c ? c.status : 'UNANSWERED');
-        line.push(c && c.data ? c.data.latestAnswer : '');
+        line.push(ansCell);
         line.push(c && c.data ? c.data.attemptCount : 0);
       }
       lines.push(line.map(escapeCsvCell).join(','));
@@ -1013,6 +2194,9 @@ var CLTStats = (function () {
   }
 
   return {
+    buildQuestionMetaMap: buildQuestionMetaMap,
+    formatAnswerDisplay: formatAnswerDisplay,
+    formatCorrectAnswer: formatCorrectAnswer,
     computeDashboardStats: computeDashboardStats,
     escapeCsvCell: escapeCsvCell,
     buildSessionCsv: buildSessionCsv
@@ -1099,15 +2283,28 @@ if (typeof module !== 'undefined' && module.exports) {
     return ids;
   }
 
+  function pad2(n) {
+    return n < 10 ? '0' + n : String(n);
+  }
+
   var currentSessionId = '';
   var currentSession = null;
   var currentState = null;
   var optimisticState = null;
   var controlPendingCount = 0;
   var currentParticipants = [];
-  var answersBySession = {}; // { [sessionId]: { cursor: 0, list: [] } }
+  var answersBySession = {}; // { [sessionId]: { cursor: 0, list: [], seen: {} } }
   var lastStats = null;
+  var lastQMetaMap = {};
   var pollTimer = null;
+
+  var allSessions = [];
+  var showAllSessions = false;
+  var storageStats = null;
+  var sectionFilter = 'ALL'; // 'ALL' | 'OPEN' | secId
+  var studentFilter = 'ALL'; // 'ALL' | 'WRONG' | 'INCOMPLETE' | 'OFFLINE'
+  var anonymousMode = false;
+  var selectedDetail = null; // { type: 'cell', participantId, questionId } | { type: 'question', questionId }
 
   var ctrlSyncBadge = document.getElementById('ctrl-sync-badge');
 
@@ -1123,15 +2320,27 @@ if (typeof module !== 'undefined' && module.exports) {
   var newClassInput = document.getElementById('new-class-name');
   var newActSelect = document.getElementById('new-activity-id');
   var sessionSelect = document.getElementById('session-select');
+  var showAllSessionsWrap = document.getElementById('show-all-sessions-wrap');
+  var showAllSessionsChk = document.getElementById('show-all-sessions');
+  var showAllSessionsLabel = document.getElementById('show-all-sessions-label');
 
   var infoClass = document.getElementById('info-class');
   var infoActivity = document.getElementById('info-activity');
   var infoJoinCode = document.getElementById('info-join-code');
+  var projectJoinBtn = document.getElementById('project-join-btn');
   var infoJoinLink = document.getElementById('info-join-link');
   var copyLinkBtn = document.getElementById('copy-link-btn');
   var infoJoinedCount = document.getElementById('info-joined-count');
   var infoStatus = document.getElementById('info-status');
   var infoUpdatedAt = document.getElementById('info-updated-at');
+
+  var storageSummary = document.getElementById('storage-summary');
+  var storageWarnBadge = document.getElementById('storage-warn-badge');
+  var archiveSessionsBtn = document.getElementById('archive-sessions-btn');
+  var archiveConfirmBar = document.getElementById('archive-confirm-bar');
+  var confirmArchiveBtn = document.getElementById('confirm-archive-btn');
+  var cancelArchiveBtn = document.getElementById('cancel-archive-btn');
+  var archiveResultEl = document.getElementById('archive-result');
 
   var pauseAllBtn = document.getElementById('pause-all-btn');
   var resumeAllBtn = document.getElementById('resume-all-btn');
@@ -1150,6 +2359,9 @@ if (typeof module !== 'undefined' && module.exports) {
   var ackUnconfirmed = document.getElementById('ack-unconfirmed');
   var ackOffline = document.getElementById('ack-offline');
 
+  var toggleAnonBtn = document.getElementById('toggle-anon-btn');
+  var sectionFilterBar = document.getElementById('section-filter-bar');
+  var studentFilterBar = document.getElementById('student-filter-bar');
   var matrixHead = document.getElementById('matrix-head');
   var matrixBody = document.getElementById('matrix-body');
   var cellDetailPanel = document.getElementById('cell-detail-panel');
@@ -1160,6 +2372,15 @@ if (typeof module !== 'undefined' && module.exports) {
   var kpiAvgComp = document.getElementById('kpi-avg-comp');
   var kpiMostMissed = document.getElementById('kpi-most-missed');
   var qStatsBody = document.getElementById('question-stats-body');
+
+  var qrModal = document.getElementById('qr-modal');
+  var qrModalBackdrop = document.getElementById('qr-modal-backdrop');
+  var qrModalClose = document.getElementById('qr-modal-close');
+  var qrModalMeta = document.getElementById('qr-modal-meta');
+  var qrModalCode = document.getElementById('qr-modal-code');
+  var qrModalSvg = document.getElementById('qr-modal-svg');
+  var qrModalUrl = document.getElementById('qr-modal-url');
+  var qrModalCopy = document.getElementById('qr-modal-copy');
 
   modeIndicator.textContent = mode === 'gas'
     ? '模式：Google Apps Script 教師專用 Web App'
@@ -1255,13 +2476,93 @@ if (typeof module !== 'undefined' && module.exports) {
     }
   }
 
+  function renderStorageBar() {
+    if (!storageStats) {
+      storageSummary.textContent = '儲存狀態：—';
+      storageWarnBadge.hidden = true;
+      archiveSessionsBtn.disabled = true;
+      return;
+    }
+    var s = storageStats;
+    storageSummary.textContent = '儲存狀態：課堂 ' + s.sessions + ' 堂（進行中 ' + s.activeSessions + ' · 已結束 ' + s.endedSessions +
+      '）｜學生 ' + s.participants + ' 列｜作答 ' + s.answers + ' 列';
+    storageWarnBadge.hidden = !(s.answers >= 5000 || s.endedSessions >= 5);
+
+    var canArchive = s.endedSessions > 0 && s.activeSessions === 0;
+    archiveSessionsBtn.disabled = !canArchive;
+    if (s.activeSessions > 0 && s.endedSessions > 0) {
+      archiveSessionsBtn.title = '請先結束所有進行中的課堂，再封存歷史資料';
+    } else if (s.endedSessions === 0) {
+      archiveSessionsBtn.title = '目前沒有已結束課堂可封存';
+    } else {
+      archiveSessionsBtn.title = '將已結束課堂搬移至獨立的歷史封存試算表';
+    }
+  }
+
+  function refreshStorageStats() {
+    return callTeacherApi('getStorageStats', {}).then(function (res) {
+      if (res && res.ok && res.data) {
+        storageStats = res.data;
+        renderStorageBar();
+      }
+    }).catch(function () {
+      // ignore non-critical storage stats error
+    });
+  }
+
   var renderedSectionsKey = '';
   var secControlNodes = {}; // { [secId]: { badge, btn } }
   var quickActionBtns = [];
   var renderedMatrixHeadKey = '';
+  var headNodes = { qThById: {}, accThById: {}, qMetaMap: {} };
+  var renderedMatrixBodyKey = '';
+  var bodyRowNodes = [];
 
-  function ensureSectionControls(secKeys) {
-    var key = secKeys.join(',');
+  matrixHead.addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('button.q-head-btn[data-qid]') : null;
+    if (!btn) return;
+    var qId = btn.getAttribute('data-qid');
+    if (!qId) return;
+    selectedDetail = { type: 'question', questionId: qId };
+    renderDashboard();
+  });
+
+  matrixBody.addEventListener('click', function (ev) {
+    var relBtn = ev.target && ev.target.closest ? ev.target.closest('button[data-release-pid]') : null;
+    if (relBtn) {
+      var relPid = relBtn.getAttribute('data-release-pid');
+      if (relPid && !relBtn.disabled) {
+        mutateControl('releaseStudent', {
+          sessionId: currentSessionId,
+          participantId: relPid
+        }).then(function () {
+          return refreshDashboard();
+        });
+      }
+      return;
+    }
+    var td = ev.target && ev.target.closest ? ev.target.closest('td[data-qid][data-pid]') : null;
+    if (!td || td.getAttribute('data-has-data') !== '1') return;
+    selectedDetail = {
+      type: 'cell',
+      participantId: td.getAttribute('data-pid'),
+      questionId: td.getAttribute('data-qid')
+    };
+    renderDashboard();
+  });
+
+  function findSectionTitle(act, secId) {
+    var secs = (act && act.sections) || [];
+    for (var i = 0; i < secs.length; i++) {
+      if (secs[i].id === secId && secs[i].title) {
+        return secs[i].title;
+      }
+    }
+    return 'Section ' + secId;
+  }
+
+  function ensureSectionControls(secKeys, act) {
+    var key = (act ? act.id : '') + ':' + secKeys.join(',');
     if (key === renderedSectionsKey) return;
     renderedSectionsKey = key;
     secControlNodes = {};
@@ -1275,7 +2576,7 @@ if (typeof module !== 'undefined' && module.exports) {
         card.className = 'sec-ctrl-card';
 
         var label = document.createElement('strong');
-        label.textContent = 'Section ' + secId;
+        label.textContent = findSectionTitle(act, secId);
         var badge = document.createElement('span');
         badge.className = 'badge';
 
@@ -1334,12 +2635,284 @@ if (typeof module !== 'undefined' && module.exports) {
     }
   }
 
+  var renderedFilterKey = '';
+  var secFilterBtns = {};
+  var stuFilterBtns = {};
+
+  function renderFilterBars(secKeys, act) {
+    var secOpts = [{ id: 'ALL', label: '全部' }, { id: 'OPEN', label: '只看開放中' }];
+    for (var i = 0; i < secKeys.length; i++) {
+      secOpts.push({ id: secKeys[i], label: 'Section ' + secKeys[i], title: findSectionTitle(act, secKeys[i]) });
+    }
+    if (!secOpts.some(function (o) { return o.id === sectionFilter; })) {
+      sectionFilter = 'ALL';
+    }
+
+    var stuOpts = [
+      { id: 'ALL', label: '全部學生' },
+      { id: 'WRONG', label: '有錯題' },
+      { id: 'INCOMPLETE', label: '未完成' },
+      { id: 'OFFLINE', label: '離線' }
+    ];
+
+    var fKey = (act ? act.id : '') + ':' + secKeys.join(',');
+    if (fKey !== renderedFilterKey) {
+      renderedFilterKey = fKey;
+      secFilterBtns = {};
+      stuFilterBtns = {};
+      sectionFilterBar.textContent = '';
+      studentFilterBar.textContent = '';
+
+      for (var si = 0; si < secOpts.length; si++) {
+        (function (opt) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = opt.label;
+          if (opt.title) btn.title = opt.title;
+          btn.setAttribute('data-sec-filter', opt.id);
+          btn.addEventListener('click', function () {
+            sectionFilter = opt.id;
+            renderDashboard();
+          });
+          sectionFilterBar.appendChild(btn);
+          secFilterBtns[opt.id] = btn;
+        })(secOpts[si]);
+      }
+
+      for (var fi = 0; fi < stuOpts.length; fi++) {
+        (function (opt) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = opt.label;
+          btn.setAttribute('data-stu-filter', opt.id);
+          btn.addEventListener('click', function () {
+            studentFilter = opt.id;
+            renderDashboard();
+          });
+          studentFilterBar.appendChild(btn);
+          stuFilterBtns[opt.id] = btn;
+        })(stuOpts[fi]);
+      }
+    }
+
+    for (var usi = 0; usi < secOpts.length; usi++) {
+      var sId = secOpts[usi].id;
+      if (secFilterBtns[sId]) {
+        secFilterBtns[sId].className = 'pill-btn' + (sectionFilter === sId ? ' active' : '');
+      }
+    }
+    for (var ufi = 0; ufi < stuOpts.length; ufi++) {
+      var stId = stuOpts[ufi].id;
+      if (stuFilterBtns[stId]) {
+        stuFilterBtns[stId].className = 'pill-btn' + (studentFilter === stId ? ' active' : '');
+      }
+    }
+
+    toggleAnonBtn.className = 'btn btn-sm' + (anonymousMode ? ' btn-toggle-active' : '');
+    toggleAnonBtn.setAttribute('aria-pressed', anonymousMode ? 'true' : 'false');
+    toggleAnonBtn.textContent = anonymousMode ? '匿名投影：開啟中' : '匿名投影模式';
+  }
+
+  function getVisibleQuestionIds(qIds, viewState) {
+    if (sectionFilter === 'ALL') return qIds;
+    if (sectionFilter === 'OPEN') {
+      var secs = (viewState && viewState.sections) || {};
+      return qIds.filter(function (qid) {
+        return secs[qid.charAt(0)] === 'OPEN';
+      });
+    }
+    return qIds.filter(function (qid) {
+      return qid.charAt(0) === sectionFilter;
+    });
+  }
+
+  function getVisibleRows(rows, qIds) {
+    if (studentFilter === 'ALL') return rows;
+    return rows.filter(function (row) {
+      if (studentFilter === 'OFFLINE') return row.isOffline;
+      if (studentFilter === 'INCOMPLETE') return row.answeredCount < row.totalQuestions;
+      if (studentFilter === 'WRONG') {
+        for (var i = 0; i < qIds.length; i++) {
+          var c = row.cells[qIds[i]];
+          if (c && c.status === 'WRONG') return true;
+        }
+        return false;
+      }
+      return true;
+    });
+  }
+
+  function getDisplayStudentName(row, rowIdx) {
+    if (anonymousMode) {
+      return '學生 #' + pad2(rowIdx + 1);
+    }
+    return row.participant.student_identifier;
+  }
+
+  function closeDetailPanel() {
+    selectedDetail = null;
+    cellDetailPanel.hidden = true;
+    cellDetailPanel.textContent = '';
+  }
+
+  function renderDetailPanel(stats, qMetaMap) {
+    if (!selectedDetail || !stats) {
+      cellDetailPanel.hidden = true;
+      return;
+    }
+
+    cellDetailPanel.textContent = '';
+    var qId = selectedDetail.questionId;
+    var qMeta = qMetaMap[qId] || null;
+    var qTitleText = qMeta && qMeta.text ? qMeta.text : '（未設定題目說明）';
+    var stdAnsLabel = global.CLTStats.formatCorrectAnswer(qMeta);
+
+    var header = document.createElement('div');
+    header.className = 'detail-panel-header';
+    var titleWrap = document.createElement('div');
+    var titleEl = document.createElement('strong');
+    var closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.id = 'detail-panel-close';
+    closeBtn.className = 'btn btn-sm';
+    closeBtn.textContent = '關閉 ✕';
+    closeBtn.addEventListener('click', function () {
+      closeDetailPanel();
+      renderDashboard();
+    });
+
+    if (selectedDetail.type === 'cell') {
+      var foundRow = null;
+      var foundIdx = 0;
+      for (var r = 0; r < stats.rows.length; r++) {
+        if (stats.rows[r].participant.participant_id === selectedDetail.participantId) {
+          foundRow = stats.rows[r];
+          foundIdx = r;
+          break;
+        }
+      }
+      var cell = foundRow && foundRow.cells[qId];
+      if (!foundRow || !cell || !cell.data) {
+        closeDetailPanel();
+        return;
+      }
+      var stuLabel = getDisplayStudentName(foundRow, foundIdx);
+      titleEl.textContent = stuLabel + ' — 題目 ' + qId + '：' + qTitleText + '（共 ' + cell.data.attempts.length + ' 次作答）';
+      titleWrap.appendChild(titleEl);
+
+      var stdDiv = document.createElement('div');
+      stdDiv.className = 'detail-std-ans';
+      stdDiv.textContent = '標準答案：' + stdAnsLabel;
+      titleWrap.appendChild(stdDiv);
+
+      header.appendChild(titleWrap);
+      header.appendChild(closeBtn);
+      cellDetailPanel.appendChild(header);
+
+      var ul = document.createElement('ul');
+      ul.style.margin = '8px 0 0';
+      ul.style.paddingLeft = '20px';
+      for (var i = 0; i < cell.data.attempts.length; i++) {
+        var a = cell.data.attempts[i];
+        var li = document.createElement('li');
+        var dispAns = global.CLTStats.formatAnswerDisplay(a.answer, qMeta);
+        var tsShort = a.server_timestamp ? a.server_timestamp.slice(11, 19) : '';
+        li.textContent = '第 ' + a.attempt + ' 次：答案「' + dispAns + '」— ' +
+          (a.correct ? '正確' : '錯誤') + '（作答耗時 ' + Math.round((a.duration_ms || 0) / 1000) +
+          ' 秒 · 紀錄於 ' + tsShort + '）';
+        ul.appendChild(li);
+      }
+      cellDetailPanel.appendChild(ul);
+      cellDetailPanel.hidden = false;
+      return;
+    }
+
+    if (selectedDetail.type === 'question') {
+      var qStat = null;
+      for (var qsIdx = 0; qsIdx < stats.questionStats.length; qsIdx++) {
+        if (stats.questionStats[qsIdx].questionId === qId) {
+          qStat = stats.questionStats[qsIdx];
+          break;
+        }
+      }
+      if (!qStat) {
+        closeDetailPanel();
+        return;
+      }
+      titleEl.textContent = '題目 ' + qId + '：' + qTitleText;
+      titleWrap.appendChild(titleEl);
+
+      var stdDiv2 = document.createElement('div');
+      stdDiv2.className = 'detail-std-ans';
+      var firstRateText = qStat.firstTryRate === null ? '—' : Math.round(qStat.firstTryRate * 100) + '%';
+      var finalRateText = qStat.correctRate === null ? '—' : Math.round(qStat.correctRate * 100) + '%';
+      stdDiv2.textContent = '標準答案：' + stdAnsLabel + ' ｜ 已作答 ' + qStat.attemptedCount +
+        ' 人 ｜ 首次答對率 ' + firstRateText + ' ｜ 最終答對率 ' + finalRateText;
+      titleWrap.appendChild(stdDiv2);
+
+      header.appendChild(titleWrap);
+      header.appendChild(closeBtn);
+      cellDetailPanel.appendChild(header);
+
+      var dist = qStat.answerDistribution || [];
+      if (dist.length === 0) {
+        var emptyP = document.createElement('p');
+        emptyP.style.margin = '8px 0 0';
+        emptyP.style.color = 'var(--muted)';
+        emptyP.textContent = '尚無學生作答紀錄。';
+        cellDetailPanel.appendChild(emptyP);
+      } else {
+        var distHeader = document.createElement('div');
+        distHeader.style.marginTop = '8px';
+        distHeader.style.fontWeight = '700';
+        distHeader.textContent = '全班答案／選項分布：';
+        cellDetailPanel.appendChild(distHeader);
+
+        var maxStu = 1;
+        for (var d0 = 0; d0 < dist.length; d0++) {
+          if (dist[d0].studentCount > maxStu) maxStu = dist[d0].studentCount;
+        }
+        var dList = document.createElement('ul');
+        dList.className = 'dist-list';
+        for (var d1 = 0; d1 < dist.length; d1++) {
+          var item = dist[d1];
+          var dLi = document.createElement('li');
+          dLi.className = 'dist-item';
+
+          var ansSpan = document.createElement('span');
+          ansSpan.textContent = (item.correct ? '✓ ' : '× ') + global.CLTStats.formatAnswerDisplay(item.answer, qMeta);
+          ansSpan.style.fontWeight = '600';
+          ansSpan.style.color = item.correct ? '#15803d' : '#b91c1c';
+
+          var track = document.createElement('div');
+          track.className = 'dist-bar-track';
+          var fill = document.createElement('div');
+          fill.className = 'dist-bar-fill ' + (item.correct ? 'is-correct' : 'is-wrong');
+          fill.style.width = Math.round((item.studentCount / maxStu) * 100) + '%';
+          track.appendChild(fill);
+
+          var cntSpan = document.createElement('span');
+          cntSpan.style.color = 'var(--muted)';
+          cntSpan.textContent = item.studentCount + ' 人（' + item.attemptCount + ' 次）';
+
+          dLi.appendChild(ansSpan);
+          dLi.appendChild(track);
+          dLi.appendChild(cntSpan);
+          dList.appendChild(dLi);
+        }
+        cellDetailPanel.appendChild(dList);
+      }
+      cellDetailPanel.hidden = false;
+    }
+  }
+
   function renderDashboard() {
     var viewState = getEffectiveState();
     if (!currentSession || !viewState) {
       infoClass.textContent = '—';
       infoActivity.textContent = '—';
       infoJoinCode.textContent = '—';
+      projectJoinBtn.disabled = true;
       infoJoinLink.textContent = '—';
       infoJoinLink.href = '#';
       copyLinkBtn.disabled = true;
@@ -1354,12 +2927,21 @@ if (typeof module !== 'undefined' && module.exports) {
       endSessionBtn.disabled = true;
       exportCsvBtn.disabled = true;
       renderedSectionsKey = '';
+      renderedFilterKey = '';
+      secFilterBtns = {};
+      stuFilterBtns = {};
       renderedMatrixHeadKey = '';
+      renderedMatrixBodyKey = '';
+      headNodes = { qThById: {}, accThById: {}, qMetaMap: {} };
+      bodyRowNodes = [];
       sectionControlsEl.textContent = '';
       quickActionsEl.textContent = '';
+      sectionFilterBar.textContent = '';
+      studentFilterBar.textContent = '';
       matrixHead.textContent = '';
       matrixBody.textContent = '';
       qStatsBody.textContent = '';
+      closeDetailPanel();
       ackSummary.textContent = '請先建立新課堂或選擇現有課堂';
       ackUnconfirmed.textContent = '';
       ackOffline.textContent = '';
@@ -1367,6 +2949,8 @@ if (typeof module !== 'undefined' && module.exports) {
     }
 
     var act = findActivity(currentSession.activity_id);
+    var qMetaMap = global.CLTStats.buildQuestionMetaMap(act);
+    lastQMetaMap = qMetaMap;
     var ansBucket = answersBySession[currentSessionId] || { cursor: 0, list: [] };
     var qIds = getQuestionIdsForActivity(act, ansBucket.list);
     var isEnded = currentSession.status === 'ENDED' || viewState.sessionStatus === 'ENDED';
@@ -1375,6 +2959,7 @@ if (typeof module !== 'undefined' && module.exports) {
     infoClass.textContent = currentSession.class_name;
     infoActivity.textContent = act.title;
     infoJoinCode.textContent = currentSession.join_code;
+    projectJoinBtn.disabled = false;
     infoJoinLink.textContent = joinUrl;
     infoJoinLink.href = joinUrl;
     copyLinkBtn.disabled = false;
@@ -1396,7 +2981,7 @@ if (typeof module !== 'undefined' && module.exports) {
 
     // Section controls (updated in-place so buttons keep identity/focus across polls)
     var secKeys = Object.keys(viewState.sections || {});
-    ensureSectionControls(secKeys);
+    ensureSectionControls(secKeys, act);
     for (var si = 0; si < secKeys.length; si++) {
       var secId = secKeys[si];
       var isOpen = viewState.sections[secId] === 'OPEN';
@@ -1413,7 +2998,7 @@ if (typeof module !== 'undefined' && module.exports) {
       quickActionBtns[qbi].disabled = isEnded;
     }
 
-    // Compute stats (ansBucket loaded above for dynamic question ID inference)
+    // Compute stats
     var stats = global.CLTStats.computeDashboardStats({
       participants: currentParticipants,
       answers: ansBucket.list,
@@ -1422,6 +3007,11 @@ if (typeof module !== 'undefined' && module.exports) {
       nowMs: Date.now()
     });
     lastStats = { stats: stats, qIds: qIds };
+
+    var qStatById = Object.create(null);
+    for (var qsMapI = 0; qsMapI < stats.questionStats.length; qsMapI++) {
+      qStatById[stats.questionStats[qsMapI].questionId] = stats.questionStats[qsMapI];
+    }
 
     // Ack summary
     if (viewState.globalPaused) {
@@ -1436,141 +3026,345 @@ if (typeof module !== 'undefined' && module.exports) {
       ? '可能離線（超過 20 秒未同步）：' + stats.possiblyOffline.map(function (p) { return p.student_identifier; }).join('、')
       : '';
 
-    // Matrix header
-    matrixHead.textContent = '';
-    var hr = document.createElement('tr');
-    var fixedHeads = ['學生'].concat(qIds).concat(['完成題數', '首次答對率', '最終答對率', '最後同步', '已確認版本', '操作']);
-    for (var hi = 0; hi < fixedHeads.length; hi++) {
-      var th = document.createElement('th');
-      th.textContent = fixedHeads[hi];
-      hr.appendChild(th);
-    }
-    matrixHead.appendChild(hr);
+    // Toolbars & Filters
+    renderFilterBars(secKeys, act);
+    var visibleQIds = getVisibleQuestionIds(qIds, viewState);
+    var visibleRows = getVisibleRows(stats.rows, qIds);
 
-    // Matrix rows
-    matrixBody.textContent = '';
-    for (var ri = 0; ri < stats.rows.length; ri++) {
-      (function (row) {
+    // Group visible questions by Section
+    var secGroups = [];
+    var secTintById = Object.create(null);
+    for (var gi = 0; gi < visibleQIds.length; gi++) {
+      var gQid = visibleQIds[gi];
+      var gSec = gQid.charAt(0);
+      if (!secGroups.length || secGroups[secGroups.length - 1].secId !== gSec) {
+        var tIdx = secGroups.length % 2;
+        secTintById[gSec] = tIdx;
+        secGroups.push({ secId: gSec, title: findSectionTitle(act, gSec), count: 1, tintIdx: tIdx });
+      } else {
+        secGroups[secGroups.length - 1].count += 1;
+      }
+    }
+
+    // Matrix Header (3 rows: Section groups, Question IDs, Class accuracy summary; rebuilt only on structural change)
+    var hasQCols = visibleQIds.length > 0;
+    var headStructKey = act.id + '|' + visibleQIds.join(',') + '|' +
+      secGroups.map(function (g) { return g.secId + ':' + g.title; }).join(',');
+    if (headStructKey !== renderedMatrixHeadKey) {
+      renderedMatrixHeadKey = headStructKey;
+      headNodes = { qThById: {}, accThById: {}, secTintById: secTintById };
+      matrixHead.textContent = '';
+      var rowSpanAll = hasQCols ? 3 : 1;
+
+      var hr1 = document.createElement('tr');
+      var thStu = document.createElement('th');
+      thStu.className = 'col-student';
+      thStu.rowSpan = rowSpanAll;
+      thStu.textContent = '學生';
+      hr1.appendChild(thStu);
+
+      for (var sgi = 0; sgi < secGroups.length; sgi++) {
+        var grp = secGroups[sgi];
+        var thGrp = document.createElement('th');
+        thGrp.colSpan = grp.count;
+        thGrp.className = 'sec-group-th sec-tint-' + grp.tintIdx + ' sec-start';
+        thGrp.textContent = grp.title;
+        hr1.appendChild(thGrp);
+      }
+
+      var rightHeads = ['完成題數', '首次答對率', '最終答對率', '最後同步', '已確認版本', '操作'];
+      for (var rhi = 0; rhi < rightHeads.length; rhi++) {
+        var thRight = document.createElement('th');
+        thRight.rowSpan = rowSpanAll;
+        if (rhi === 0) thRight.className = 'sec-start';
+        thRight.textContent = rightHeads[rhi];
+        hr1.appendChild(thRight);
+      }
+      matrixHead.appendChild(hr1);
+
+      if (hasQCols) {
+        var hr2 = document.createElement('tr');
+        var hr3 = document.createElement('tr');
+        hr3.className = 'matrix-acc-row';
+
+        for (var vqi = 0; vqi < visibleQIds.length; vqi++) {
+          var qId = visibleQIds[vqi];
+          var sId = qId.charAt(0);
+          var isSecStartH = vqi === 0 || visibleQIds[vqi - 1].charAt(0) !== sId;
+          var tint = secTintById[sId] || 0;
+
+          var thQ = document.createElement('th');
+          var qBtn = document.createElement('button');
+          qBtn.type = 'button';
+          qBtn.className = 'q-head-btn';
+          qBtn.setAttribute('data-qid', qId);
+          qBtn.textContent = qId;
+          thQ.appendChild(qBtn);
+          hr2.appendChild(thQ);
+
+          var thAcc = document.createElement('th');
+          hr3.appendChild(thAcc);
+
+          headNodes.qThById[qId] = { th: thQ, btn: qBtn, tint: tint, isSecStart: isSecStartH };
+          headNodes.accThById[qId] = { th: thAcc, isSecStart: isSecStartH };
+        }
+
+        matrixHead.appendChild(hr2);
+        matrixHead.appendChild(hr3);
+      }
+    }
+
+    // Update header tooltips, selection highlight, and accuracy row in-place
+    for (var uqi = 0; uqi < visibleQIds.length; uqi++) {
+      var uQid = visibleQIds[uqi];
+      var hRef = headNodes.qThById[uQid];
+      var aRef = headNodes.accThById[uQid];
+      var qMetaH = qMetaMap[uQid];
+      var stdLabelH = global.CLTStats.formatCorrectAnswer(qMetaH);
+      var isQSelected = selectedDetail && selectedDetail.type === 'question' && selectedDetail.questionId === uQid;
+      if (hRef) {
+        hRef.th.className = 'q-head-th sec-tint-' + hRef.tint + (hRef.isSecStart ? ' sec-start' : '') + (isQSelected ? ' cell-selected' : '');
+        hRef.btn.title = uQid + (qMetaH && qMetaH.text ? '：' + qMetaH.text : '') + '｜標準答案：' + stdLabelH + '（點擊查看詳情）';
+      }
+      if (aRef) {
+        var qSt = qStatById[uQid];
+        var accCls = aRef.isSecStart ? 'sec-start' : '';
+        if (!qSt || qSt.correctRate === null) {
+          aRef.th.textContent = '—';
+          aRef.th.className = accCls;
+          aRef.th.title = '';
+        } else {
+          var pct = Math.round(qSt.correctRate * 100);
+          aRef.th.textContent = pct + '%';
+          aRef.th.className = (accCls ? accCls + ' ' : '') + (pct >= 80 ? 'acc-high' : (pct >= 50 ? 'acc-mid' : 'acc-low'));
+          aRef.th.title = uQid + ' 最終答對率 ' + pct + '%（' + qSt.finalCorrectCount + '/' + qSt.attemptedCount + ' 人）';
+        }
+      }
+    }
+
+    // Matrix Rows (rebuilt only when visible participant order or visible question columns change)
+    var bodyStructKey = visibleQIds.join(',') + '|' + visibleRows.map(function (r) { return r.participant.participant_id; }).join(',');
+    if (bodyStructKey !== renderedMatrixBodyKey) {
+      renderedMatrixBodyKey = bodyStructKey;
+      bodyRowNodes = [];
+      matrixBody.textContent = '';
+
+      for (var bri = 0; bri < visibleRows.length; bri++) {
+        var bRow = visibleRows[bri];
         var tr = document.createElement('tr');
         var tdId = document.createElement('td');
-        tdId.style.fontWeight = '700';
-        tdId.textContent = row.participant.student_identifier + (row.isOffline ? ' (離線?)' : '');
+        tdId.className = 'col-student';
         tr.appendChild(tdId);
 
-        for (var qk = 0; qk < qIds.length; qk++) {
-          (function (qId) {
-            var cell = row.cells[qId];
-            var td = document.createElement('td');
-            var lockMark = cell.locked && cell.data ? ' 🔒' : '';
-            if (cell.status === 'FIRST_CORRECT') {
-              td.className = 'cell-first-correct';
-              td.textContent = '✓' + lockMark;
-            } else if (cell.status === 'RETRY_CORRECT') {
-              td.className = 'cell-retry-correct';
-              td.textContent = '重試✓' + lockMark;
-            } else if (cell.status === 'WRONG') {
-              td.className = 'cell-wrong';
-              td.textContent = '×' + lockMark;
-            } else if (cell.status === 'LOCKED') {
-              td.className = 'cell-locked';
-              td.textContent = '🔒';
-            } else {
-              td.className = 'cell-unanswered';
-              td.textContent = '未答';
-            }
-            if (cell.data) {
-              td.addEventListener('click', function () {
-                showCellDetail(row.participant.student_identifier, qId, cell.data);
-              });
-            }
-            tr.appendChild(td);
-          })(qIds[qk]);
+        var qTds = {};
+        for (var bqk = 0; bqk < visibleQIds.length; bqk++) {
+          var bQid = visibleQIds[bqk];
+          var td = document.createElement('td');
+          td.setAttribute('data-pid', bRow.participant.participant_id);
+          td.setAttribute('data-qid', bQid);
+          tr.appendChild(td);
+          qTds[bQid] = td;
         }
 
         var tdComp = document.createElement('td');
-        tdComp.textContent = row.answeredCount + ' / ' + row.totalQuestions;
+        tdComp.className = 'sec-start';
         tr.appendChild(tdComp);
 
         var tdFirst = document.createElement('td');
-        tdFirst.textContent = row.firstTryAccuracy === null ? '—' : Math.round(row.firstTryAccuracy * 100) + '%';
         tr.appendChild(tdFirst);
 
         var tdFinal = document.createElement('td');
-        tdFinal.textContent = row.finalAccuracy === null ? '—' : Math.round(row.finalAccuracy * 100) + '%';
         tr.appendChild(tdFinal);
 
         var tdSeen = document.createElement('td');
-        tdSeen.textContent = row.participant.last_seen_at ? row.participant.last_seen_at.slice(11, 19) : '—';
         tr.appendChild(tdSeen);
 
         var tdAck = document.createElement('td');
-        tdAck.textContent = 'v' + (row.participant.last_acknowledged_state_version || 0);
         tr.appendChild(tdAck);
 
         var tdAct = document.createElement('td');
         var relBtn = document.createElement('button');
         relBtn.type = 'button';
-        relBtn.className = 'btn';
-        relBtn.style.padding = '3px 8px';
-        relBtn.style.fontSize = '12px';
-        relBtn.textContent = row.participant.is_released ? '已重設' : '重設裝置';
-        relBtn.disabled = isEnded || row.participant.is_released;
-        relBtn.addEventListener('click', function () {
-          mutateControl('releaseStudent', {
-            sessionId: currentSessionId,
-            participantId: row.participant.participant_id
-          }).then(function () {
-            return refreshDashboard();
-          });
-        });
+        relBtn.className = 'btn btn-sm';
+        relBtn.setAttribute('data-release-pid', bRow.participant.participant_id);
         tdAct.appendChild(relBtn);
         tr.appendChild(tdAct);
 
         matrixBody.appendChild(tr);
-      })(stats.rows[ri]);
+        bodyRowNodes.push({
+          tdId: tdId,
+          qTds: qTds,
+          tdComp: tdComp,
+          tdFirst: tdFirst,
+          tdFinal: tdFinal,
+          tdSeen: tdSeen,
+          tdAck: tdAck,
+          relBtn: relBtn
+        });
+      }
     }
+
+    // Update matrix row cells in-place
+    for (var ri = 0; ri < visibleRows.length; ri++) {
+      var row = visibleRows[ri];
+      var rNodes = bodyRowNodes[ri];
+      if (!rNodes) continue;
+
+      rNodes.tdId.textContent = getDisplayStudentName(row, ri) + (row.isOffline ? ' (離線?)' : '');
+
+      for (var qk = 0; qk < visibleQIds.length; qk++) {
+        var cQid = visibleQIds[qk];
+        var cell = row.cells[cQid];
+        var tdCell = rNodes.qTds[cQid];
+        if (!tdCell) continue;
+        var isSecStartC = qk === 0 || visibleQIds[qk - 1].charAt(0) !== cQid.charAt(0);
+        var lockMark = cell.locked && cell.data ? ' 🔒' : '';
+        var cls = '';
+        var txt = '';
+        if (cell.status === 'FIRST_CORRECT') {
+          cls = 'cell-first-correct';
+          txt = '✓' + lockMark;
+        } else if (cell.status === 'RETRY_CORRECT') {
+          cls = 'cell-retry-correct';
+          txt = '重試✓' + lockMark;
+        } else if (cell.status === 'WRONG') {
+          cls = 'cell-wrong';
+          txt = '×' + lockMark;
+        } else if (cell.status === 'LOCKED') {
+          cls = 'cell-locked';
+          txt = '🔒';
+        } else {
+          cls = 'cell-unanswered';
+          txt = '未答';
+        }
+        if (isSecStartC) cls += ' sec-start';
+        if (selectedDetail && selectedDetail.type === 'cell' &&
+            selectedDetail.participantId === row.participant.participant_id &&
+            selectedDetail.questionId === cQid) {
+          cls += ' cell-selected';
+        }
+        if (tdCell.className !== cls) tdCell.className = cls;
+        if (tdCell.textContent !== txt) tdCell.textContent = txt;
+
+        if (cell.data) {
+          var qMetaCell = qMetaMap[cQid];
+          var latestDisp = global.CLTStats.formatAnswerDisplay(cell.data.latestAnswer, qMetaCell);
+          var tip = cQid + '（作答 ' + cell.data.attemptCount + ' 次）最後答案：' + latestDisp + '（點擊查看詳情）';
+          if (tdCell.title !== tip) tdCell.title = tip;
+          tdCell.setAttribute('data-has-data', '1');
+        } else {
+          if (tdCell.title !== '') tdCell.title = '';
+          tdCell.setAttribute('data-has-data', '0');
+        }
+      }
+
+      rNodes.tdComp.textContent = row.answeredCount + ' / ' + row.totalQuestions;
+      rNodes.tdFirst.textContent = row.firstTryAccuracy === null ? '—' : Math.round(row.firstTryAccuracy * 100) + '%';
+      rNodes.tdFinal.textContent = row.finalAccuracy === null ? '—' : Math.round(row.finalAccuracy * 100) + '%';
+      rNodes.tdSeen.textContent = row.participant.last_seen_at ? row.participant.last_seen_at.slice(11, 19) : '—';
+      rNodes.tdAck.textContent = 'v' + (row.participant.last_acknowledged_state_version || 0);
+      rNodes.relBtn.textContent = row.participant.is_released ? '已重設' : '重設裝置';
+      rNodes.relBtn.disabled = isEnded || row.participant.is_released;
+    }
+
+    // Live-update open detail panel
+    renderDetailPanel(stats, qMetaMap);
 
     // Overall KPIs
     kpiJoined.textContent = String(stats.totalJoined);
     kpiAnswered.textContent = String(stats.answeredStudentCount);
     kpiCompleted.textContent = String(stats.completedAllCount);
     kpiAvgComp.textContent = Math.round(stats.avgCompletionRate * 100) + '%';
-    kpiMostMissed.textContent = stats.mostMissed
-      ? stats.mostMissed.questionId + '（' + Math.round(stats.mostMissed.correctRate * 100) + '% 對）'
-      : '暫無';
+    if (stats.mostMissed) {
+      var mmMeta = qMetaMap[stats.mostMissed.questionId];
+      kpiMostMissed.textContent = stats.mostMissed.questionId + '（' + Math.round(stats.mostMissed.correctRate * 100) + '% 對）';
+      kpiMostMissed.title = mmMeta && mmMeta.text ? (stats.mostMissed.questionId + '：' + mmMeta.text) : '';
+    } else {
+      kpiMostMissed.textContent = '暫無';
+      kpiMostMissed.title = '';
+    }
 
-    // Per-question stats
+    // Per-question stats (Area D)
+    function makeRateCell(rate) {
+      var td = document.createElement('td');
+      if (rate === null) {
+        td.textContent = '—';
+        return td;
+      }
+      var pct = Math.round(rate * 100);
+      var wrap = document.createElement('div');
+      wrap.className = 'rate-cell';
+      var bar = document.createElement('span');
+      bar.className = 'rate-bar';
+      var fill = document.createElement('span');
+      fill.className = 'rate-bar-fill' + (pct < 50 ? ' is-low' : (pct < 80 ? ' is-mid' : ''));
+      fill.style.width = pct + '%';
+      bar.appendChild(fill);
+      var txt = document.createElement('span');
+      txt.textContent = pct + '%';
+      if (pct < 50) {
+        txt.style.color = '#b91c1c';
+        txt.style.fontWeight = '700';
+      }
+      wrap.appendChild(bar);
+      wrap.appendChild(txt);
+      td.appendChild(wrap);
+      return td;
+    }
+
     qStatsBody.textContent = '';
     for (var qsi = 0; qsi < stats.questionStats.length; qsi++) {
-      var qs = stats.questionStats[qsi];
-      var qtr = document.createElement('tr');
-      var c1 = document.createElement('td'); c1.textContent = qs.questionId;
-      var c2 = document.createElement('td'); c2.textContent = String(qs.attemptedCount);
-      var c3 = document.createElement('td'); c3.textContent = qs.firstTryRate === null ? '—' : Math.round(qs.firstTryRate * 100) + '%';
-      var c4 = document.createElement('td'); c4.textContent = qs.correctRate === null ? '—' : Math.round(qs.correctRate * 100) + '%';
-      qtr.appendChild(c1); qtr.appendChild(c2); qtr.appendChild(c3); qtr.appendChild(c4);
-      qStatsBody.appendChild(qtr);
-    }
-  }
+      (function (qsItem) {
+        var qMetaRow = qMetaMap[qsItem.questionId];
+        var qtr = document.createElement('tr');
 
-  function showCellDetail(studentId, qId, cellData) {
-    cellDetailPanel.textContent = '';
-    var title = document.createElement('strong');
-    title.textContent = studentId + ' — 題目 ' + qId + ' 作答紀錄（共 ' + cellData.attempts.length + ' 次）：';
-    cellDetailPanel.appendChild(title);
+        var c1 = document.createElement('td');
+        var c1Btn = document.createElement('button');
+        c1Btn.type = 'button';
+        c1Btn.className = 'q-head-btn';
+        c1Btn.textContent = qsItem.questionId;
+        c1Btn.addEventListener('click', function () {
+          selectedDetail = { type: 'question', questionId: qsItem.questionId };
+          renderDashboard();
+          cellDetailPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+        c1.appendChild(c1Btn);
 
-    var ul = document.createElement('ul');
-    ul.style.margin = '6px 0 0';
-    for (var i = 0; i < cellData.attempts.length; i++) {
-      var a = cellData.attempts[i];
-      var li = document.createElement('li');
-      li.textContent = '第 ' + a.attempt + ' 次：答案「' + a.answer + '」— ' +
-        (a.correct ? '正確' : '錯誤') + '（耗時 ' + Math.round((a.duration_ms || 0) / 1000) + ' 秒，伺服器時間 ' +
-        (a.server_timestamp ? a.server_timestamp.slice(11, 19) : '') + '）';
-      ul.appendChild(li);
+        var cText = document.createElement('td');
+        cText.className = 'q-text-cell';
+        cText.textContent = qMetaRow && qMetaRow.text ? qMetaRow.text : '—';
+
+        var cAns = document.createElement('td');
+        cAns.className = 'q-ans-cell';
+        cAns.textContent = global.CLTStats.formatCorrectAnswer(qMetaRow);
+
+        var c2 = document.createElement('td');
+        c2.textContent = String(qsItem.attemptedCount);
+
+        var c3 = makeRateCell(qsItem.firstTryRate);
+        var c4 = makeRateCell(qsItem.correctRate);
+
+        var cWrong = document.createElement('td');
+        cWrong.className = 'q-ans-cell';
+        if (qsItem.topWrongAnswer) {
+          cWrong.textContent = global.CLTStats.formatAnswerDisplay(qsItem.topWrongAnswer.answer, qMetaRow) +
+            '（' + qsItem.topWrongAnswer.studentCount + ' 人）';
+          cWrong.style.color = '#b91c1c';
+        } else {
+          cWrong.textContent = '—';
+          cWrong.style.color = 'var(--muted)';
+        }
+
+        qtr.appendChild(c1);
+        qtr.appendChild(cText);
+        qtr.appendChild(cAns);
+        qtr.appendChild(c2);
+        qtr.appendChild(c3);
+        qtr.appendChild(c4);
+        qtr.appendChild(cWrong);
+        qStatsBody.appendChild(qtr);
+      })(stats.questionStats[qsi]);
     }
-    cellDetailPanel.appendChild(ul);
-    cellDetailPanel.hidden = false;
   }
 
   var controlChain = Promise.resolve();
@@ -1621,34 +3415,62 @@ if (typeof module !== 'undefined' && module.exports) {
     return controlChain;
   }
 
+  function renderSessionOptions(list) {
+    allSessions = list || [];
+    sessionSelect.textContent = '';
+    if (allSessions.length === 0) {
+      var emptyOpt = document.createElement('option');
+      emptyOpt.value = '';
+      emptyOpt.textContent = '（尚無課堂，請先建立）';
+      sessionSelect.appendChild(emptyOpt);
+      showAllSessionsWrap.hidden = true;
+      currentSessionId = '';
+      currentSession = null;
+      currentState = null;
+      renderDashboard();
+      return [];
+    }
+
+    var endedCount = 0;
+    for (var ei = 0; ei < allSessions.length; ei++) {
+      if (allSessions[ei].status === 'ENDED') endedCount += 1;
+    }
+    showAllSessionsWrap.hidden = endedCount <= 10;
+    if (showAllSessionsLabel) {
+      showAllSessionsLabel.textContent = '顯示全部歷史課堂（共 ' + allSessions.length + ' 堂）';
+    }
+
+    var visibleList = [];
+    var keptEnded = 0;
+    for (var i = 0; i < allSessions.length; i++) {
+      var s = allSessions[i];
+      if (showAllSessions || s.status !== 'ENDED' || s.session_id === currentSessionId || keptEnded < 10) {
+        visibleList.push(s);
+        if (s.status === 'ENDED') keptEnded += 1;
+      }
+    }
+
+    for (var vi = 0; vi < visibleList.length; vi++) {
+      var item = visibleList[vi];
+      var opt = document.createElement('option');
+      opt.value = item.session_id;
+      opt.textContent = item.class_name + ' | ' + item.join_code + ' | ' + item.activity_id + ' (' + item.status + ')';
+      sessionSelect.appendChild(opt);
+    }
+    return visibleList;
+  }
+
   function loadSessionsList(selectId) {
     return callTeacherApi('listSessions', {}).then(function (res) {
       if (!res || !res.ok) return;
       var list = res.data.sessions || [];
-      sessionSelect.textContent = '';
-      if (list.length === 0) {
-        var emptyOpt = document.createElement('option');
-        emptyOpt.value = '';
-        emptyOpt.textContent = '（尚無課堂，請先建立）';
-        sessionSelect.appendChild(emptyOpt);
-        currentSessionId = '';
-        currentSession = null;
-        currentState = null;
-        renderDashboard();
-        return;
-      }
-      for (var i = 0; i < list.length; i++) {
-        var s = list[i];
-        var opt = document.createElement('option');
-        opt.value = s.session_id;
-        opt.textContent = s.class_name + ' | ' + s.join_code + ' | ' + s.activity_id + ' (' + s.status + ')';
-        sessionSelect.appendChild(opt);
-      }
       if (selectId) {
         currentSessionId = selectId;
       } else if (!currentSessionId || !list.some(function (x) { return x.session_id === currentSessionId; })) {
-        currentSessionId = list[0].session_id;
+        currentSessionId = list.length > 0 ? list[0].session_id : '';
       }
+      renderSessionOptions(list);
+      if (!currentSessionId) return;
       sessionSelect.value = currentSessionId;
       return refreshDashboard();
     });
@@ -1724,22 +3546,39 @@ if (typeof module !== 'undefined' && module.exports) {
         return;
       }
       showError('');
+      archiveResultEl.hidden = true;
       currentSessionId = res.data.session.session_id;
       currentSession = res.data.session;
       currentState = res.data.state;
       currentParticipants = [];
       answersBySession[currentSessionId] = { cursor: 0, list: [] };
+      sectionFilter = 'ALL';
+      selectedDetail = null;
       announcementInput.value = '';
-      loadSessionsList(currentSessionId);
+      return Promise.all([loadSessionsList(currentSessionId), refreshStorageStats()]);
     });
   });
 
   sessionSelect.addEventListener('change', function () {
     currentSessionId = sessionSelect.value;
     currentState = null;
-    cellDetailPanel.hidden = true;
+    sectionFilter = 'ALL';
+    closeDetailPanel();
     announcementInput.value = '';
     refreshDashboard();
+  });
+
+  if (showAllSessionsChk) {
+    showAllSessionsChk.addEventListener('change', function () {
+      showAllSessions = Boolean(showAllSessionsChk.checked);
+      renderSessionOptions(allSessions);
+      if (currentSessionId) sessionSelect.value = currentSessionId;
+    });
+  }
+
+  toggleAnonBtn.addEventListener('click', function () {
+    anonymousMode = !anonymousMode;
+    renderDashboard();
   });
 
   pauseAllBtn.addEventListener('click', function () {
@@ -1775,7 +3614,94 @@ if (typeof module !== 'undefined' && module.exports) {
     endConfirmBar.hidden = true;
     mutateControl('endSession', { sessionId: currentSessionId }, function (draft) {
       draft.sessionStatus = 'ENDED';
+    }).then(function () {
+      return Promise.all([loadSessionsList(currentSessionId), refreshStorageStats()]);
     });
+  });
+
+  archiveSessionsBtn.addEventListener('click', function () {
+    archiveResultEl.hidden = true;
+    archiveConfirmBar.hidden = false;
+  });
+  cancelArchiveBtn.addEventListener('click', function () {
+    archiveConfirmBar.hidden = true;
+  });
+  confirmArchiveBtn.addEventListener('click', function () {
+    archiveConfirmBar.hidden = true;
+    confirmArchiveBtn.disabled = true;
+    archiveSessionsBtn.disabled = true;
+    showError('');
+    callTeacherApi('archiveEndedSessions', {}).then(function (res) {
+      if (!res || !res.ok) {
+        showError((res && res.error && res.error.message) || '封存失敗');
+        return;
+      }
+      var d = res.data || {};
+      answersBySession = {};
+      currentParticipants = [];
+      closeDetailPanel();
+      archiveResultEl.textContent = '';
+      var msg = document.createElement('span');
+      msg.textContent = '已封存 ' + (d.archivedSessions || 0) + ' 堂課（' + (d.archivedAnswers || 0) + ' 筆作答紀錄）。';
+      archiveResultEl.appendChild(msg);
+      if (d.archiveSpreadsheetUrl) {
+        var link = document.createElement('a');
+        link.href = d.archiveSpreadsheetUrl;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.style.marginLeft = '6px';
+        link.textContent = '開啟歷史封存試算表';
+        archiveResultEl.appendChild(link);
+      }
+      archiveResultEl.hidden = false;
+      return Promise.all([loadSessionsList(), refreshStorageStats()]);
+    }).catch(function (err) {
+      showError(err.message || '封存失敗');
+    }).then(function () {
+      confirmArchiveBtn.disabled = false;
+      renderStorageBar();
+    });
+  });
+
+  function openQrModal() {
+    if (!currentSession) return;
+    var act = findActivity(currentSession.activity_id);
+    var joinUrl = buildJoinUrl(currentSession);
+    qrModalMeta.textContent = currentSession.class_name + ' ｜ ' + act.title;
+    qrModalCode.textContent = currentSession.join_code;
+    qrModalUrl.textContent = joinUrl;
+    qrModalUrl.href = joinUrl;
+    qrModalSvg.innerHTML = '';
+    if (global.CLTQrCode && typeof global.CLTQrCode.toSvg === 'function') {
+      try {
+        qrModalSvg.innerHTML = global.CLTQrCode.toSvg(joinUrl, 260);
+      } catch (eQr) {
+        qrModalSvg.textContent = '無法產生 QR Code：' + eQr.message;
+      }
+    }
+    qrModal.hidden = false;
+  }
+
+  function closeQrModal() {
+    qrModal.hidden = true;
+  }
+
+  projectJoinBtn.addEventListener('click', openQrModal);
+  qrModalClose.addEventListener('click', closeQrModal);
+  qrModalBackdrop.addEventListener('click', closeQrModal);
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && !qrModal.hidden) {
+      closeQrModal();
+    }
+  });
+  qrModalCopy.addEventListener('click', function () {
+    var url = qrModalUrl.href;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () {
+        qrModalCopy.textContent = '已複製';
+        setTimeout(function () { qrModalCopy.textContent = '複製連結'; }, 1500);
+      });
+    }
   });
 
   copyLinkBtn.addEventListener('click', function () {
@@ -1790,7 +3716,7 @@ if (typeof module !== 'undefined' && module.exports) {
 
   exportCsvBtn.addEventListener('click', function () {
     if (!lastStats || !currentSession) return;
-    var csv = global.CLTStats.buildSessionCsv(lastStats.stats, lastStats.qIds);
+    var csv = global.CLTStats.buildSessionCsv(lastStats.stats, lastStats.qIds, lastQMetaMap);
     var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
@@ -1803,7 +3729,7 @@ if (typeof module !== 'undefined' && module.exports) {
   });
 
   refreshBtn.addEventListener('click', function () {
-    loadActivityRegistry().then(refreshDashboard);
+    Promise.all([loadActivityRegistry(), refreshDashboard(), refreshStorageStats()]);
   });
 
   if (resetDemoBtn) {
@@ -1814,13 +3740,16 @@ if (typeof module !== 'undefined' && module.exports) {
         currentSession = null;
         currentState = null;
         currentParticipants = [];
-        cellDetailPanel.hidden = true;
-        loadSessionsList();
+        sectionFilter = 'ALL';
+        studentFilter = 'ALL';
+        archiveResultEl.hidden = true;
+        closeDetailPanel();
+        return Promise.all([loadSessionsList(), refreshStorageStats()]);
       });
     });
   }
 
-  Promise.all([loadActivityRegistry(), loadSessionsList()]).then(function () {
+  Promise.all([loadActivityRegistry(), loadSessionsList(), refreshStorageStats()]).then(function () {
     pollTimer = setInterval(function () {
       if (controlPendingCount === 0) {
         refreshDashboard();

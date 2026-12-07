@@ -69,3 +69,43 @@ test('escapeCsvCell guards formula injection, leading whitespace bypass, and quo
   assert.equal(CLTStats.escapeCsvCell('-3'), '-3');
   assert.equal(CLTStats.escapeCsvCell('a,b'), '"a,b"');
 });
+
+test('answer formatting, option distribution, topWrongAnswer, and readable CSV export', () => {
+  const activities = require('../../activities/registry.json');
+  const circle = activities.find((a) => a.id === 'MATH-CIRCLE-001');
+  const metaMap = CLTStats.buildQuestionMetaMap(circle);
+
+  assert.equal(metaMap.A3.text, '證明 3. 鉛垂邊 QP 的長是？');
+  assert.equal(CLTStats.formatAnswerDisplay('yk', metaMap.A3), 'y − k');
+  assert.equal(CLTStats.formatAnswerDisplay('sum', metaMap.A3), 'y + k');
+  assert.equal(CLTStats.formatAnswerDisplay('(-6,9),r2=170', metaMap.E1), '圓心 (-6, 9)，r² = 170');
+  assert.equal(CLTStats.formatAnswerDisplay('y=1,-5', metaMap.B4), 'y = 1, -5');
+  assert.equal(CLTStats.formatCorrectAnswer(metaMap.A3), 'y − k');
+
+  const participants = [
+    { participant_id: 'P1', student_identifier: '2A01', last_seen_at: '2026-12-06T14:09:55.000+08:00', last_acknowledged_state_version: 1 },
+    { participant_id: 'P2', student_identifier: '2A02', last_seen_at: '2026-12-06T14:09:55.000+08:00', last_acknowledged_state_version: 1 }
+  ];
+  const answers = [
+    { participant_id: 'P1', question_id: 'A3', answer: 'sum', correct: false, attempt: 1, server_timestamp: '2026-12-06T14:08:00.000+08:00' },
+    { participant_id: 'P1', question_id: 'A3', answer: 'yk', correct: true, attempt: 2, server_timestamp: '2026-12-06T14:08:10.000+08:00' },
+    { participant_id: 'P2', question_id: 'A3', answer: 'sum', correct: false, attempt: 1, server_timestamp: '2026-12-06T14:08:20.000+08:00' }
+  ];
+  const stats = CLTStats.computeDashboardStats({
+    participants,
+    answers,
+    state: { stateVersion: 1, sections: { A: 'OPEN', B: 'LOCKED' } },
+    questionIds: ['A3', 'B1'],
+    nowMs: Date.parse('2026-12-06T14:10:00.000+08:00')
+  });
+
+  const a3Stat = stats.questionStats.find((q) => q.questionId === 'A3');
+  assert.equal(a3Stat.topWrongAnswer.answer, 'sum');
+  assert.equal(a3Stat.topWrongAnswer.studentCount, 2);
+  assert.equal(a3Stat.answerDistribution.length, 2);
+  assert.equal(a3Stat.answerDistribution[0].answer, 'sum');
+
+  const csvReadable = CLTStats.buildSessionCsv(stats, ['A3', 'B1'], metaMap);
+  assert.ok(csvReadable.includes('y − k'));
+  assert.ok(csvReadable.includes('y + k'));
+});

@@ -122,6 +122,32 @@ var CLTSheetsStore = (function () {
       return s;
     }
 
+    function getArchEpoch() {
+      if (!cache) return '0';
+      try {
+        return cache.get('clt:archEpoch') || '0';
+      } catch (e) {
+        return '0';
+      }
+    }
+
+    function bumpArchEpoch() {
+      rowMem = Object.create(null);
+      if (cache) {
+        try {
+          var prev = parseInt(cache.get('clt:archEpoch') || '0', 10) || 0;
+          var next = Math.max(Date.now(), prev + 1);
+          cache.put('clt:archEpoch', String(next), 21600);
+        } catch (e) {
+          // ignore cache failures
+        }
+      }
+    }
+
+    function rowKey(kind, id) {
+      return 'row:' + getArchEpoch() + ':' + kind + ':' + id;
+    }
+
     function getCachedRowNum(cacheKey) {
       if (!cacheKey) return -1;
       if (rowMem[cacheKey] >= 2) return rowMem[cacheKey];
@@ -278,7 +304,7 @@ var CLTSheetsStore = (function () {
           }
         }
         var sheet = getSheet(SHEETS.SESSIONS);
-        var found = readRowByCachedIndex(sheet, 1, sessionId, HEADERS.Sessions.length, 'row:sess:' + sessionId);
+        var found = readRowByCachedIndex(sheet, 1, sessionId, HEADERS.Sessions.length, rowKey('sess', sessionId));
         if (!found) return null;
         var obj = normalizeSessionRow(found.values);
         if (teacherSingleWriter && cache) {
@@ -291,7 +317,15 @@ var CLTSheetsStore = (function () {
         var sheet = getSheet(SHEETS.SESSIONS);
         var nextRow = Math.max(2, sheet.getLastRow() + 1);
         sheet.getRange(nextRow, 1, 1, HEADERS.Sessions.length).setValues([objToRow(HEADERS.Sessions, row)]);
-        saveCachedRowNum('row:sess:' + row.session_id, nextRow);
+        saveCachedRowNum(rowKey('sess', row.session_id), nextRow);
+        if (cache) {
+          try {
+            var ansLastRow = getSheet(SHEETS.ANSWERS).getLastRow();
+            cache.put('ansStart:' + getArchEpoch() + ':' + row.session_id, String(Math.max(2, ansLastRow + 1)), 21600);
+          } catch (eAns) {
+            // ignore if Answers sheet unavailable
+          }
+        }
         if (teacherSingleWriter && cache) {
           cache.put('t:sess:' + row.session_id, JSON.stringify(row), 300);
         }
@@ -299,7 +333,7 @@ var CLTSheetsStore = (function () {
 
       updateSession: function (sessionId, patch) {
         var sheet = getSheet(SHEETS.SESSIONS);
-        var found = readRowByCachedIndex(sheet, 1, sessionId, HEADERS.Sessions.length, 'row:sess:' + sessionId);
+        var found = readRowByCachedIndex(sheet, 1, sessionId, HEADERS.Sessions.length, rowKey('sess', sessionId));
         if (!found) return null;
         var obj = normalizeSessionRow(found.values);
         var keys = Object.keys(patch);
@@ -321,7 +355,7 @@ var CLTSheetsStore = (function () {
           }
         }
         var sheet = getSheet(SHEETS.CLASSROOM_STATE);
-        var found = readRowByCachedIndex(sheet, 1, sessionId, HEADERS.ClassroomState.length, 'row:state:' + sessionId);
+        var found = readRowByCachedIndex(sheet, 1, sessionId, HEADERS.ClassroomState.length, rowKey('state', sessionId));
         if (!found) return null;
         var obj = normalizeStateRow(found.values);
         if (teacherSingleWriter && cache) {
@@ -333,16 +367,17 @@ var CLTSheetsStore = (function () {
       putStateRow: function (row) {
         var sheet = getSheet(SHEETS.CLASSROOM_STATE);
         var vals = [objToRow(HEADERS.ClassroomState, row)];
-        var r = teacherSingleWriter ? getCachedRowNum('row:state:' + row.session_id) : -1;
+        var rKey = rowKey('state', row.session_id);
+        var r = teacherSingleWriter ? getCachedRowNum(rKey) : -1;
         if (r < 2) {
-          r = findRowIndexByCol(sheet, 1, row.session_id, 'row:state:' + row.session_id);
+          r = findRowIndexByCol(sheet, 1, row.session_id, rKey);
         }
         if (r >= 2) {
           sheet.getRange(r, 1, 1, HEADERS.ClassroomState.length).setValues(vals);
         } else {
           var nextRow = Math.max(2, sheet.getLastRow() + 1);
           sheet.getRange(nextRow, 1, 1, HEADERS.ClassroomState.length).setValues(vals);
-          saveCachedRowNum('row:state:' + row.session_id, nextRow);
+          saveCachedRowNum(rKey, nextRow);
         }
         if (teacherSingleWriter && cache) {
           var normalized = normalizeStateRow(vals[0]);
@@ -366,7 +401,7 @@ var CLTSheetsStore = (function () {
         for (var i = 0; i < vals.length; i++) {
           if (String(vals[i][1]) === sessionId && String(vals[i][2]) === identifier) {
             var obj = normalizeParticipantRow(vals[i]);
-            if (cache) cache.put('row:part:' + obj.participant_id, String(i + 2), 21600);
+            if (cache) cache.put(rowKey('part', obj.participant_id), String(i + 2), 21600);
             return obj;
           }
         }
@@ -378,13 +413,13 @@ var CLTSheetsStore = (function () {
         var nextRow = Math.max(2, sheet.getLastRow() + 1);
         sheet.getRange(nextRow, 1, 1, HEADERS.Participants.length).setValues([objToRow(HEADERS.Participants, row)]);
         if (cache) {
-          cache.put('row:part:' + row.participant_id, String(nextRow), 21600);
+          cache.put(rowKey('part', row.participant_id), String(nextRow), 21600);
         }
       },
 
       updateParticipantSeen: function (sessionId, participantId, lastSeenAt, ackVersion) {
         var sheet = getSheet(SHEETS.PARTICIPANTS);
-        var r = findRowIndexByCol(sheet, 1, participantId, 'row:part:' + participantId);
+        var r = findRowIndexByCol(sheet, 1, participantId, rowKey('part', participantId));
         if (r < 2) return;
         var rowVals = sheet.getRange(r, 1, 1, HEADERS.Participants.length).getValues()[0];
         if (String(rowVals[1]) !== sessionId) return;
@@ -395,7 +430,7 @@ var CLTSheetsStore = (function () {
 
       setParticipantTokenHash: function (sessionId, participantId, newHash) {
         var sheet = getSheet(SHEETS.PARTICIPANTS);
-        var r = findRowIndexByCol(sheet, 1, participantId, 'row:part:' + participantId);
+        var r = findRowIndexByCol(sheet, 1, participantId, rowKey('part', participantId));
         if (r < 2) return false;
         var rowVals = sheet.getRange(r, 1, 1, HEADERS.Participants.length).getValues()[0];
         if (String(rowVals[1]) !== sessionId) return false;
@@ -450,18 +485,40 @@ var CLTSheetsStore = (function () {
         var c = typeof cursor === 'number' && cursor > 0 ? cursor : 0;
         var startRow = c + 2;
         var totalDataRows = lastRow - 1;
+        var epoch = getArchEpoch();
+        var ansStartKey = 'ansStart:' + epoch + ':' + sessionId;
+        var cachedStart = -1;
+        if (c === 0 && !participantId && cache) {
+          var rawStart = cache.get(ansStartKey);
+          if (rawStart) {
+            var parsedStart = parseInt(rawStart, 10);
+            if (parsedStart >= 2 && parsedStart <= lastRow + 1) {
+              cachedStart = parsedStart;
+              startRow = parsedStart;
+            }
+          }
+        }
         if (startRow > lastRow) {
           return { rows: [], cursor: totalDataRows };
         }
         var count = lastRow - startRow + 1;
         var vals = sheet.getRange(startRow, 1, count, HEADERS.Answers.length).getValues();
         var out = [];
+        var firstMatchedRow = -1;
         for (var i = 0; i < vals.length; i++) {
           var obj = normalizeAnswerRow(vals[i]);
           if (obj.session_id === sessionId) {
+            if (firstMatchedRow < 0) firstMatchedRow = startRow + i;
             if (!participantId || obj.participant_id === participantId) {
               out.push(obj);
             }
+          }
+        }
+        if (c === 0 && !participantId && cache && cachedStart < 2) {
+          try {
+            cache.put(ansStartKey, String(firstMatchedRow >= 2 ? firstMatchedRow : (lastRow + 1)), 21600);
+          } catch (eAnsCache) {
+            // ignore
           }
         }
         return {
@@ -483,6 +540,153 @@ var CLTSheetsStore = (function () {
           return String(b.created_at).localeCompare(String(a.created_at));
         });
         return out;
+      },
+
+      getStorageStats: function () {
+        var sessSheet = getSheet(SHEETS.SESSIONS);
+        var sessLast = sessSheet.getLastRow();
+        var activeSessions = 0;
+        var endedSessions = 0;
+        if (sessLast >= 2) {
+          var statusCol = sessSheet.getRange(2, 8, sessLast - 1, 1).getValues();
+          for (var i = 0; i < statusCol.length; i++) {
+            if (String(statusCol[i][0]) === 'ENDED') endedSessions += 1;
+            else activeSessions += 1;
+          }
+        }
+        var archInfo = typeof opts.getArchiveInfo === 'function'
+          ? opts.getArchiveInfo()
+          : { configured: false, url: '' };
+        return {
+          sessions: Math.max(0, sessLast - 1),
+          activeSessions: activeSessions,
+          endedSessions: endedSessions,
+          participants: Math.max(0, getSheet(SHEETS.PARTICIPANTS).getLastRow() - 1),
+          answers: Math.max(0, getSheet(SHEETS.ANSWERS).getLastRow() - 1),
+          controlLogs: Math.max(0, getSheet(SHEETS.CONTROL_LOGS).getLastRow() - 1),
+          archiveConfigured: Boolean(archInfo && archInfo.configured),
+          archiveSpreadsheetUrl: (archInfo && archInfo.url) || ''
+        };
+      },
+
+      archiveEndedSessions: function (sessionIds) {
+        if (typeof opts.getOrCreateArchiveSpreadsheet !== 'function') {
+          throw new Error('未設定封存試算表');
+        }
+        var archiveSs = opts.getOrCreateArchiveSpreadsheet();
+        setupSheets(archiveSs);
+
+        var idSet = Object.create(null);
+        for (var i = 0; i < (sessionIds || []).length; i++) {
+          idSet[String(sessionIds[i])] = true;
+        }
+
+        var specs = [
+          { name: SHEETS.SESSIONS, headers: HEADERS.Sessions, sidColIdx: 0, key: 'archivedSessions' },
+          { name: SHEETS.PARTICIPANTS, headers: HEADERS.Participants, sidColIdx: 1, key: 'archivedParticipants' },
+          { name: SHEETS.ANSWERS, headers: HEADERS.Answers, sidColIdx: 1, key: 'archivedAnswers' },
+          { name: SHEETS.CLASSROOM_STATE, headers: HEADERS.ClassroomState, sidColIdx: 0, key: 'archivedClassroomStates' },
+          { name: SHEETS.CONTROL_LOGS, headers: HEADERS.ControlLogs, sidColIdx: 1, key: 'archivedControlLogs' }
+        ];
+
+        var plans = [];
+        var counts = {
+          archivedSessions: 0,
+          archivedParticipants: 0,
+          archivedAnswers: 0,
+          archivedClassroomStates: 0,
+          archivedControlLogs: 0
+        };
+        var touchedSessionIds = Object.create(null);
+        var keptSessionsCount = 0;
+
+        // Phase 1: Read, partition, and append all matching rows to the archive spreadsheet first
+        for (var s = 0; s < specs.length; s++) {
+          var spec = specs[s];
+          var liveSheet = getSheet(spec.name);
+          var oldLastRow = liveSheet.getLastRow();
+          var numCols = spec.headers.length;
+          var toArchive = [];
+          var toKeep = [];
+          if (oldLastRow >= 2) {
+            var vals = liveSheet.getRange(2, 1, oldLastRow - 1, numCols).getValues();
+            for (var r = 0; r < vals.length; r++) {
+              var row = vals[r];
+              var sid = String(row[spec.sidColIdx]);
+              if (spec.sidColIdx === 0 && sid) {
+                touchedSessionIds[sid] = true;
+              }
+              if (idSet[sid]) {
+                toArchive.push(row);
+              } else {
+                toKeep.push(row);
+              }
+            }
+          }
+          if (spec.name === SHEETS.SESSIONS) {
+            keptSessionsCount = toKeep.length;
+          }
+          if (toArchive.length > 0) {
+            var archSheet = archiveSs.getSheetByName(spec.name);
+            var archStart = Math.max(2, archSheet.getLastRow() + 1);
+            archSheet.getRange(archStart, 1, toArchive.length, numCols).setValues(toArchive);
+          }
+          counts[spec.key] = toArchive.length;
+          plans.push({
+            spec: spec,
+            liveSheet: liveSheet,
+            oldLastRow: oldLastRow,
+            numCols: numCols,
+            toArchive: toArchive,
+            toKeep: toKeep
+          });
+        }
+
+        // Phase 2: Prune live sheets only after all 5 archive writes succeeded
+        for (var p = 0; p < plans.length; p++) {
+          var plan = plans[p];
+          if (plan.toArchive.length === 0) continue;
+          var sh = plan.liveSheet;
+          if (plan.toKeep.length > 0) {
+            sh.getRange(2, 1, plan.toKeep.length, plan.numCols).setValues(plan.toKeep);
+          }
+          var clearStart = 2 + plan.toKeep.length;
+          if (plan.oldLastRow >= clearStart) {
+            sh.getRange(clearStart, 1, plan.oldLastRow - clearStart + 1, plan.numCols).clearContent();
+          }
+          if (typeof sh.getMaxRows === 'function' && typeof sh.deleteRows === 'function') {
+            var targetMax = Math.max(100, 1 + plan.toKeep.length + 50);
+            var curMax = sh.getMaxRows();
+            if (curMax > targetMax + 50) {
+              sh.deleteRows(targetMax + 1, curMax - targetMax);
+            }
+          }
+        }
+
+        // Phase 3: Bump cache epoch and clear session/state caches
+        bumpArchEpoch();
+        if (cache) {
+          var allTouched = Object.keys(touchedSessionIds);
+          for (var t = 0; t < allTouched.length; t++) {
+            try {
+              cache.remove('t:sess:' + allTouched[t]);
+              cache.remove('t:state:' + allTouched[t]);
+            } catch (eRem) {
+              // ignore
+            }
+          }
+        }
+
+        return {
+          archivedSessions: counts.archivedSessions,
+          archivedParticipants: counts.archivedParticipants,
+          archivedAnswers: counts.archivedAnswers,
+          archivedClassroomStates: counts.archivedClassroomStates,
+          archivedControlLogs: counts.archivedControlLogs,
+          remainingSessions: keptSessionsCount,
+          archiveSpreadsheetId: typeof archiveSs.getId === 'function' ? archiveSs.getId() : '',
+          archiveSpreadsheetUrl: typeof archiveSs.getUrl === 'function' ? archiveSs.getUrl() : ''
+        };
       }
     };
   }

@@ -31,38 +31,67 @@
       <section class="card" id="area-a">
         <h2 style="margin-top:0;font-size:18px;">區域 A：課堂資訊</h2>
 
-        <form id="create-session-form" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border);">
-          <div>
-            <label for="new-class-name" style="display:block;font-size:12px;font-weight:600;">班別</label>
-            <input id="new-class-name" type="text" value="2A" style="width:90px;" required />
-          </div>
-          <div style="flex:1 1 200px;">
-            <label for="new-activity-id" style="display:block;font-size:12px;font-weight:600;">教材</label>
-            <select id="new-activity-id" style="width:100%;"></select>
-          </div>
-          <button type="submit" id="create-session-btn" class="btn btn-primary">建立新課堂</button>
-        </form>
+        <details id="create-session-details" class="create-details" open>
+          <summary class="details-summary">建立新課堂</summary>
+          <form id="create-session-form" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:10px;">
+            <div>
+              <label for="new-class-name" style="display:block;font-size:12px;font-weight:600;">班別</label>
+              <input id="new-class-name" type="text" value="2A" style="width:90px;" required />
+            </div>
+            <div style="flex:1 1 200px;">
+              <label for="new-activity-id" style="display:block;font-size:12px;font-weight:600;">教材</label>
+              <select id="new-activity-id" style="width:100%;"></select>
+            </div>
+            <button type="submit" id="create-session-btn" class="btn btn-primary">建立新課堂</button>
+          </form>
+        </details>
 
         <div style="margin-bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <label for="session-select" style="font-size:13px;font-weight:600;">切換課堂：</label>
           <select id="session-select" style="flex:1 1 220px;"></select>
+          <label id="show-all-sessions-wrap" class="chk-inline" hidden>
+            <input type="checkbox" id="show-all-sessions" />
+            <span id="show-all-sessions-label">顯示全部歷史課堂</span>
+          </label>
         </div>
 
         <dl class="info-kv" id="session-info-kv">
           <dt>班別</dt><dd id="info-class">—</dd>
           <dt>課堂名稱</dt><dd id="info-activity">—</dd>
-          <dt>課堂代碼</dt><dd><span id="info-join-code" class="join-code-big">—</span></dd>
+          <dt>課堂代碼</dt>
+          <dd>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <span id="info-join-code" class="join-code-big">—</span>
+              <button type="button" id="project-join-btn" class="btn btn-sm" disabled>放大投影 / QR Code</button>
+            </div>
+          </dd>
           <dt>學生加入連結</dt>
           <dd>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
               <a id="info-join-link" href="#" target="_blank" rel="noopener">—</a>
-              <button type="button" id="copy-link-btn" class="btn" style="padding:4px 8px;font-size:12px;" disabled>複製連結</button>
+              <button type="button" id="copy-link-btn" class="btn btn-sm" disabled>複製連結</button>
             </div>
           </dd>
           <dt>已加入人數</dt><dd id="info-joined-count">0</dd>
           <dt>課堂狀態</dt><dd><span id="info-status" class="badge">—</span></dd>
           <dt>最後更新</dt><dd id="info-updated-at">—</dd>
         </dl>
+
+        <div id="storage-bar" class="storage-bar">
+          <div class="storage-row">
+            <div class="storage-text">
+              <span id="storage-summary">儲存狀態：讀取中…</span>
+              <span id="storage-warn-badge" class="badge badge-warn" hidden>建議封存舊課堂</span>
+            </div>
+            <button type="button" id="archive-sessions-btn" class="btn btn-sm" disabled>封存已結束課堂</button>
+          </div>
+          <div id="archive-confirm-bar" class="archive-confirm-bar" hidden>
+            <span style="font-size:13px;font-weight:600;color:#92400e;">確定將所有已結束課堂搬移至歷史封存試算表？（現役試算表會隨即瘦身）</span>
+            <button type="button" id="confirm-archive-btn" class="btn btn-warn btn-sm">確認封存</button>
+            <button type="button" id="cancel-archive-btn" class="btn btn-sm">取消</button>
+          </div>
+          <div id="archive-result" class="archive-result" hidden></div>
+        </div>
       </section>
 
       <!-- 區域 B：課堂控制中心 -->
@@ -107,14 +136,29 @@
 
     <!-- 區域 C：學生作答矩陣 -->
     <section class="card" id="area-c">
-      <h2 style="margin-top:0;font-size:18px;">區域 C：學生作答矩陣</h2>
+      <div class="area-c-header">
+        <h2 style="margin:0;font-size:18px;">區域 C：學生作答矩陣</h2>
+        <button type="button" id="toggle-anon-btn" class="btn btn-sm" aria-pressed="false">匿名投影模式</button>
+      </div>
+
+      <div class="matrix-toolbar">
+        <div class="toolbar-group">
+          <span class="toolbar-label">顯示題組：</span>
+          <div id="section-filter-bar" class="filter-pills"></div>
+        </div>
+        <div class="toolbar-group">
+          <span class="toolbar-label">篩選學生：</span>
+          <div id="student-filter-bar" class="filter-pills"></div>
+        </div>
+      </div>
+
       <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
         圖例：<span class="badge badge-ok">✓ 首次正確</span>
         <span class="badge badge-warn">重試✓ 重試後正確</span>
         <span class="badge badge-danger">× 錯誤</span>
         <span class="badge">未答</span>
         <span class="badge">🔒 Section 鎖定</span>
-        （點擊儲存格可查看詳細作答紀錄）
+        （點擊題號查看題目與選項分布；點擊儲存格查看學生作答紀錄）
       </div>
       <div class="matrix-wrap">
         <table class="matrix" id="matrix-table">
@@ -141,15 +185,41 @@
           <thead>
             <tr>
               <th>題號</th>
+              <th>題目內容</th>
+              <th>標準答案</th>
               <th>作答人數</th>
               <th>首次答對率</th>
               <th>最終答對率</th>
+              <th>最常見錯答</th>
             </tr>
           </thead>
           <tbody id="question-stats-body"></tbody>
         </table>
       </div>
     </section>
+  </div>
+
+  <!-- 加入課堂放大投影 / QR Code 彈窗 -->
+  <div id="qr-modal" class="qr-modal" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title" hidden>
+    <div id="qr-modal-backdrop" class="qr-modal-backdrop"></div>
+    <div class="qr-modal-card">
+      <div class="qr-modal-top">
+        <div>
+          <h3 id="qr-modal-title" style="margin:0;font-size:20px;">掃碼加入課堂</h3>
+          <div id="qr-modal-meta" style="font-size:14px;color:var(--muted);margin-top:2px;"></div>
+        </div>
+        <button type="button" id="qr-modal-close" class="btn btn-sm">關閉 ✕</button>
+      </div>
+      <div class="qr-modal-code-wrap">
+        <div style="font-size:13px;color:var(--muted);">6 位數課堂代碼</div>
+        <div id="qr-modal-code" class="qr-modal-code">—</div>
+      </div>
+      <div id="qr-modal-svg" class="qr-modal-svg"></div>
+      <div class="qr-modal-link-row">
+        <a id="qr-modal-url" href="#" target="_blank" rel="noopener" style="font-size:13px;word-break:break-all;">—</a>
+        <button type="button" id="qr-modal-copy" class="btn btn-sm">複製連結</button>
+      </div>
+    </div>
   </div>
 
   <script src="../assets/config.js"></script>
@@ -159,6 +229,7 @@
   <script src="../backend/shared/teacher-core.js" data-demo-only="true"></script>
   <script src="../demo/mock-backend.js" data-demo-only="true"></script>
   <script src="../activities/registry.js"></script>
+  <script src="qrcode.js"></script>
   <script src="stats.js"></script>
   <script src="dashboard.js"></script>
 </body>

@@ -7,7 +7,6 @@
 function createGasFakes({ teacherEmail = 'teacher@school.edu.hk', activeEmail = 'teacher@school.edu.hk' } = {}) {
   const props = {};
   const cacheMap = new Map();
-  const sheets = new Map();
   const logs = [];
 
   function cloneVal(v) {
@@ -53,6 +52,23 @@ function createGasFakes({ teacherEmail = 'teacher@school.edu.hk', activeEmail = 
       setNumberFormat: (fmt) => {
         sheetObj._formats.set(`${startRow}:${startCol}:${numRows}:${numCols}`, fmt);
       },
+      clearContent: () => {
+        for (let r = 0; r < numRows; r++) {
+          const rIdx = startRow - 1 + r;
+          const rowArr = sheetObj._rows[rIdx];
+          if (!rowArr) continue;
+          for (let c = 0; c < numCols; c++) {
+            const cIdx = startCol - 1 + c;
+            if (cIdx < rowArr.length) rowArr[cIdx] = '';
+          }
+        }
+        while (
+          sheetObj._rows.length > 0 &&
+          sheetObj._rows[sheetObj._rows.length - 1].every((v) => v === '' || v === null || v === undefined)
+        ) {
+          sheetObj._rows.pop();
+        }
+      },
       createTextFinder: (query) => {
         let entireCell = false;
         let matchCaseFlag = false; // Mirrors real GAS TextFinder default (case-insensitive)
@@ -97,9 +113,18 @@ function createGasFakes({ teacherEmail = 'teacher@school.edu.hk', activeEmail = 
     const sheetObj = {
       _name: name,
       _rows: [],
+      _maxRows: 1000,
       _formats: new Map(),
       getName: () => name,
       getLastRow: () => sheetObj._rows.length,
+      getMaxRows: () => Math.max(sheetObj._maxRows, sheetObj._rows.length),
+      deleteRows: (startRow, howMany) => {
+        const sIdx = Math.max(0, startRow - 1);
+        if (sIdx < sheetObj._rows.length) {
+          sheetObj._rows.splice(sIdx, howMany);
+        }
+        sheetObj._maxRows = Math.max(1, sheetObj.getMaxRows() - howMany);
+      },
       appendRow: (arr) => {
         sheetObj._rows.push((arr || []).map(cloneVal));
       },
@@ -116,22 +141,42 @@ function createGasFakes({ teacherEmail = 'teacher@school.edu.hk', activeEmail = 
     return sheetObj;
   }
 
-  const fakeSpreadsheet = {
-    getSheetByName: (name) => sheets.get(name) || null,
-    insertSheet: (name) => {
-      const s = makeSheet(name);
-      sheets.set(name, s);
-      return s;
-    }
-  };
+  function createFakeSpreadsheet(id, name) {
+    const localSheets = new Map();
+    return {
+      _id: id,
+      _name: name || id,
+      _sheets: localSheets,
+      getId: () => id,
+      getUrl: () => `https://docs.google.com/spreadsheets/d/${id}/edit`,
+      getSheetByName: (n) => localSheets.get(n) || null,
+      insertSheet: (n) => {
+        const s = makeSheet(n);
+        localSheets.set(n, s);
+        return s;
+      }
+    };
+  }
+
+  const fakeSpreadsheet = createFakeSpreadsheet('primary-ss', 'Primary');
+  const sheets = fakeSpreadsheet._sheets;
+  const spreadsheetsById = new Map();
+  let createdSsSeq = 0;
 
   let uuidSeq = 0;
   let currentActiveEmail = activeEmail;
 
   const globals = {
     SpreadsheetApp: {
-      openById: () => fakeSpreadsheet,
-      getActiveSpreadsheet: () => fakeSpreadsheet
+      openById: (id) => spreadsheetsById.get(id) || fakeSpreadsheet,
+      getActiveSpreadsheet: () => fakeSpreadsheet,
+      create: (name) => {
+        createdSsSeq += 1;
+        const newId = `created-ss-${createdSsSeq}`;
+        const ssNew = createFakeSpreadsheet(newId, name);
+        spreadsheetsById.set(newId, ssNew);
+        return ssNew;
+      }
     },
     PropertiesService: {
       getScriptProperties: () => ({
@@ -199,6 +244,7 @@ function createGasFakes({ teacherEmail = 'teacher@school.edu.hk', activeEmail = 
     globals,
     props,
     sheets,
+    spreadsheetsById,
     logs,
     spreadsheet: fakeSpreadsheet,
     setActiveEmail: (email) => { currentActiveEmail = email; },

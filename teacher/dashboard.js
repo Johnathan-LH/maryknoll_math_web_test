@@ -72,15 +72,28 @@
     return ids;
   }
 
+  function pad2(n) {
+    return n < 10 ? '0' + n : String(n);
+  }
+
   var currentSessionId = '';
   var currentSession = null;
   var currentState = null;
   var optimisticState = null;
   var controlPendingCount = 0;
   var currentParticipants = [];
-  var answersBySession = {}; // { [sessionId]: { cursor: 0, list: [] } }
+  var answersBySession = {}; // { [sessionId]: { cursor: 0, list: [], seen: {} } }
   var lastStats = null;
+  var lastQMetaMap = {};
   var pollTimer = null;
+
+  var allSessions = [];
+  var showAllSessions = false;
+  var storageStats = null;
+  var sectionFilter = 'ALL'; // 'ALL' | 'OPEN' | secId
+  var studentFilter = 'ALL'; // 'ALL' | 'WRONG' | 'INCOMPLETE' | 'OFFLINE'
+  var anonymousMode = false;
+  var selectedDetail = null; // { type: 'cell', participantId, questionId } | { type: 'question', questionId }
 
   var ctrlSyncBadge = document.getElementById('ctrl-sync-badge');
 
@@ -96,15 +109,27 @@
   var newClassInput = document.getElementById('new-class-name');
   var newActSelect = document.getElementById('new-activity-id');
   var sessionSelect = document.getElementById('session-select');
+  var showAllSessionsWrap = document.getElementById('show-all-sessions-wrap');
+  var showAllSessionsChk = document.getElementById('show-all-sessions');
+  var showAllSessionsLabel = document.getElementById('show-all-sessions-label');
 
   var infoClass = document.getElementById('info-class');
   var infoActivity = document.getElementById('info-activity');
   var infoJoinCode = document.getElementById('info-join-code');
+  var projectJoinBtn = document.getElementById('project-join-btn');
   var infoJoinLink = document.getElementById('info-join-link');
   var copyLinkBtn = document.getElementById('copy-link-btn');
   var infoJoinedCount = document.getElementById('info-joined-count');
   var infoStatus = document.getElementById('info-status');
   var infoUpdatedAt = document.getElementById('info-updated-at');
+
+  var storageSummary = document.getElementById('storage-summary');
+  var storageWarnBadge = document.getElementById('storage-warn-badge');
+  var archiveSessionsBtn = document.getElementById('archive-sessions-btn');
+  var archiveConfirmBar = document.getElementById('archive-confirm-bar');
+  var confirmArchiveBtn = document.getElementById('confirm-archive-btn');
+  var cancelArchiveBtn = document.getElementById('cancel-archive-btn');
+  var archiveResultEl = document.getElementById('archive-result');
 
   var pauseAllBtn = document.getElementById('pause-all-btn');
   var resumeAllBtn = document.getElementById('resume-all-btn');
@@ -123,6 +148,9 @@
   var ackUnconfirmed = document.getElementById('ack-unconfirmed');
   var ackOffline = document.getElementById('ack-offline');
 
+  var toggleAnonBtn = document.getElementById('toggle-anon-btn');
+  var sectionFilterBar = document.getElementById('section-filter-bar');
+  var studentFilterBar = document.getElementById('student-filter-bar');
   var matrixHead = document.getElementById('matrix-head');
   var matrixBody = document.getElementById('matrix-body');
   var cellDetailPanel = document.getElementById('cell-detail-panel');
@@ -133,6 +161,15 @@
   var kpiAvgComp = document.getElementById('kpi-avg-comp');
   var kpiMostMissed = document.getElementById('kpi-most-missed');
   var qStatsBody = document.getElementById('question-stats-body');
+
+  var qrModal = document.getElementById('qr-modal');
+  var qrModalBackdrop = document.getElementById('qr-modal-backdrop');
+  var qrModalClose = document.getElementById('qr-modal-close');
+  var qrModalMeta = document.getElementById('qr-modal-meta');
+  var qrModalCode = document.getElementById('qr-modal-code');
+  var qrModalSvg = document.getElementById('qr-modal-svg');
+  var qrModalUrl = document.getElementById('qr-modal-url');
+  var qrModalCopy = document.getElementById('qr-modal-copy');
 
   modeIndicator.textContent = mode === 'gas'
     ? '模式：Google Apps Script 教師專用 Web App'
@@ -228,13 +265,93 @@
     }
   }
 
+  function renderStorageBar() {
+    if (!storageStats) {
+      storageSummary.textContent = '儲存狀態：—';
+      storageWarnBadge.hidden = true;
+      archiveSessionsBtn.disabled = true;
+      return;
+    }
+    var s = storageStats;
+    storageSummary.textContent = '儲存狀態：課堂 ' + s.sessions + ' 堂（進行中 ' + s.activeSessions + ' · 已結束 ' + s.endedSessions +
+      '）｜學生 ' + s.participants + ' 列｜作答 ' + s.answers + ' 列';
+    storageWarnBadge.hidden = !(s.answers >= 5000 || s.endedSessions >= 5);
+
+    var canArchive = s.endedSessions > 0 && s.activeSessions === 0;
+    archiveSessionsBtn.disabled = !canArchive;
+    if (s.activeSessions > 0 && s.endedSessions > 0) {
+      archiveSessionsBtn.title = '請先結束所有進行中的課堂，再封存歷史資料';
+    } else if (s.endedSessions === 0) {
+      archiveSessionsBtn.title = '目前沒有已結束課堂可封存';
+    } else {
+      archiveSessionsBtn.title = '將已結束課堂搬移至獨立的歷史封存試算表';
+    }
+  }
+
+  function refreshStorageStats() {
+    return callTeacherApi('getStorageStats', {}).then(function (res) {
+      if (res && res.ok && res.data) {
+        storageStats = res.data;
+        renderStorageBar();
+      }
+    }).catch(function () {
+      // ignore non-critical storage stats error
+    });
+  }
+
   var renderedSectionsKey = '';
   var secControlNodes = {}; // { [secId]: { badge, btn } }
   var quickActionBtns = [];
   var renderedMatrixHeadKey = '';
+  var headNodes = { qThById: {}, accThById: {}, qMetaMap: {} };
+  var renderedMatrixBodyKey = '';
+  var bodyRowNodes = [];
 
-  function ensureSectionControls(secKeys) {
-    var key = secKeys.join(',');
+  matrixHead.addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('button.q-head-btn[data-qid]') : null;
+    if (!btn) return;
+    var qId = btn.getAttribute('data-qid');
+    if (!qId) return;
+    selectedDetail = { type: 'question', questionId: qId };
+    renderDashboard();
+  });
+
+  matrixBody.addEventListener('click', function (ev) {
+    var relBtn = ev.target && ev.target.closest ? ev.target.closest('button[data-release-pid]') : null;
+    if (relBtn) {
+      var relPid = relBtn.getAttribute('data-release-pid');
+      if (relPid && !relBtn.disabled) {
+        mutateControl('releaseStudent', {
+          sessionId: currentSessionId,
+          participantId: relPid
+        }).then(function () {
+          return refreshDashboard();
+        });
+      }
+      return;
+    }
+    var td = ev.target && ev.target.closest ? ev.target.closest('td[data-qid][data-pid]') : null;
+    if (!td || td.getAttribute('data-has-data') !== '1') return;
+    selectedDetail = {
+      type: 'cell',
+      participantId: td.getAttribute('data-pid'),
+      questionId: td.getAttribute('data-qid')
+    };
+    renderDashboard();
+  });
+
+  function findSectionTitle(act, secId) {
+    var secs = (act && act.sections) || [];
+    for (var i = 0; i < secs.length; i++) {
+      if (secs[i].id === secId && secs[i].title) {
+        return secs[i].title;
+      }
+    }
+    return 'Section ' + secId;
+  }
+
+  function ensureSectionControls(secKeys, act) {
+    var key = (act ? act.id : '') + ':' + secKeys.join(',');
     if (key === renderedSectionsKey) return;
     renderedSectionsKey = key;
     secControlNodes = {};
@@ -248,7 +365,7 @@
         card.className = 'sec-ctrl-card';
 
         var label = document.createElement('strong');
-        label.textContent = 'Section ' + secId;
+        label.textContent = findSectionTitle(act, secId);
         var badge = document.createElement('span');
         badge.className = 'badge';
 
@@ -307,12 +424,284 @@
     }
   }
 
+  var renderedFilterKey = '';
+  var secFilterBtns = {};
+  var stuFilterBtns = {};
+
+  function renderFilterBars(secKeys, act) {
+    var secOpts = [{ id: 'ALL', label: '全部' }, { id: 'OPEN', label: '只看開放中' }];
+    for (var i = 0; i < secKeys.length; i++) {
+      secOpts.push({ id: secKeys[i], label: 'Section ' + secKeys[i], title: findSectionTitle(act, secKeys[i]) });
+    }
+    if (!secOpts.some(function (o) { return o.id === sectionFilter; })) {
+      sectionFilter = 'ALL';
+    }
+
+    var stuOpts = [
+      { id: 'ALL', label: '全部學生' },
+      { id: 'WRONG', label: '有錯題' },
+      { id: 'INCOMPLETE', label: '未完成' },
+      { id: 'OFFLINE', label: '離線' }
+    ];
+
+    var fKey = (act ? act.id : '') + ':' + secKeys.join(',');
+    if (fKey !== renderedFilterKey) {
+      renderedFilterKey = fKey;
+      secFilterBtns = {};
+      stuFilterBtns = {};
+      sectionFilterBar.textContent = '';
+      studentFilterBar.textContent = '';
+
+      for (var si = 0; si < secOpts.length; si++) {
+        (function (opt) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = opt.label;
+          if (opt.title) btn.title = opt.title;
+          btn.setAttribute('data-sec-filter', opt.id);
+          btn.addEventListener('click', function () {
+            sectionFilter = opt.id;
+            renderDashboard();
+          });
+          sectionFilterBar.appendChild(btn);
+          secFilterBtns[opt.id] = btn;
+        })(secOpts[si]);
+      }
+
+      for (var fi = 0; fi < stuOpts.length; fi++) {
+        (function (opt) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = opt.label;
+          btn.setAttribute('data-stu-filter', opt.id);
+          btn.addEventListener('click', function () {
+            studentFilter = opt.id;
+            renderDashboard();
+          });
+          studentFilterBar.appendChild(btn);
+          stuFilterBtns[opt.id] = btn;
+        })(stuOpts[fi]);
+      }
+    }
+
+    for (var usi = 0; usi < secOpts.length; usi++) {
+      var sId = secOpts[usi].id;
+      if (secFilterBtns[sId]) {
+        secFilterBtns[sId].className = 'pill-btn' + (sectionFilter === sId ? ' active' : '');
+      }
+    }
+    for (var ufi = 0; ufi < stuOpts.length; ufi++) {
+      var stId = stuOpts[ufi].id;
+      if (stuFilterBtns[stId]) {
+        stuFilterBtns[stId].className = 'pill-btn' + (studentFilter === stId ? ' active' : '');
+      }
+    }
+
+    toggleAnonBtn.className = 'btn btn-sm' + (anonymousMode ? ' btn-toggle-active' : '');
+    toggleAnonBtn.setAttribute('aria-pressed', anonymousMode ? 'true' : 'false');
+    toggleAnonBtn.textContent = anonymousMode ? '匿名投影：開啟中' : '匿名投影模式';
+  }
+
+  function getVisibleQuestionIds(qIds, viewState) {
+    if (sectionFilter === 'ALL') return qIds;
+    if (sectionFilter === 'OPEN') {
+      var secs = (viewState && viewState.sections) || {};
+      return qIds.filter(function (qid) {
+        return secs[qid.charAt(0)] === 'OPEN';
+      });
+    }
+    return qIds.filter(function (qid) {
+      return qid.charAt(0) === sectionFilter;
+    });
+  }
+
+  function getVisibleRows(rows, qIds) {
+    if (studentFilter === 'ALL') return rows;
+    return rows.filter(function (row) {
+      if (studentFilter === 'OFFLINE') return row.isOffline;
+      if (studentFilter === 'INCOMPLETE') return row.answeredCount < row.totalQuestions;
+      if (studentFilter === 'WRONG') {
+        for (var i = 0; i < qIds.length; i++) {
+          var c = row.cells[qIds[i]];
+          if (c && c.status === 'WRONG') return true;
+        }
+        return false;
+      }
+      return true;
+    });
+  }
+
+  function getDisplayStudentName(row, rowIdx) {
+    if (anonymousMode) {
+      return '學生 #' + pad2(rowIdx + 1);
+    }
+    return row.participant.student_identifier;
+  }
+
+  function closeDetailPanel() {
+    selectedDetail = null;
+    cellDetailPanel.hidden = true;
+    cellDetailPanel.textContent = '';
+  }
+
+  function renderDetailPanel(stats, qMetaMap) {
+    if (!selectedDetail || !stats) {
+      cellDetailPanel.hidden = true;
+      return;
+    }
+
+    cellDetailPanel.textContent = '';
+    var qId = selectedDetail.questionId;
+    var qMeta = qMetaMap[qId] || null;
+    var qTitleText = qMeta && qMeta.text ? qMeta.text : '（未設定題目說明）';
+    var stdAnsLabel = global.CLTStats.formatCorrectAnswer(qMeta);
+
+    var header = document.createElement('div');
+    header.className = 'detail-panel-header';
+    var titleWrap = document.createElement('div');
+    var titleEl = document.createElement('strong');
+    var closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.id = 'detail-panel-close';
+    closeBtn.className = 'btn btn-sm';
+    closeBtn.textContent = '關閉 ✕';
+    closeBtn.addEventListener('click', function () {
+      closeDetailPanel();
+      renderDashboard();
+    });
+
+    if (selectedDetail.type === 'cell') {
+      var foundRow = null;
+      var foundIdx = 0;
+      for (var r = 0; r < stats.rows.length; r++) {
+        if (stats.rows[r].participant.participant_id === selectedDetail.participantId) {
+          foundRow = stats.rows[r];
+          foundIdx = r;
+          break;
+        }
+      }
+      var cell = foundRow && foundRow.cells[qId];
+      if (!foundRow || !cell || !cell.data) {
+        closeDetailPanel();
+        return;
+      }
+      var stuLabel = getDisplayStudentName(foundRow, foundIdx);
+      titleEl.textContent = stuLabel + ' — 題目 ' + qId + '：' + qTitleText + '（共 ' + cell.data.attempts.length + ' 次作答）';
+      titleWrap.appendChild(titleEl);
+
+      var stdDiv = document.createElement('div');
+      stdDiv.className = 'detail-std-ans';
+      stdDiv.textContent = '標準答案：' + stdAnsLabel;
+      titleWrap.appendChild(stdDiv);
+
+      header.appendChild(titleWrap);
+      header.appendChild(closeBtn);
+      cellDetailPanel.appendChild(header);
+
+      var ul = document.createElement('ul');
+      ul.style.margin = '8px 0 0';
+      ul.style.paddingLeft = '20px';
+      for (var i = 0; i < cell.data.attempts.length; i++) {
+        var a = cell.data.attempts[i];
+        var li = document.createElement('li');
+        var dispAns = global.CLTStats.formatAnswerDisplay(a.answer, qMeta);
+        var tsShort = a.server_timestamp ? a.server_timestamp.slice(11, 19) : '';
+        li.textContent = '第 ' + a.attempt + ' 次：答案「' + dispAns + '」— ' +
+          (a.correct ? '正確' : '錯誤') + '（作答耗時 ' + Math.round((a.duration_ms || 0) / 1000) +
+          ' 秒 · 紀錄於 ' + tsShort + '）';
+        ul.appendChild(li);
+      }
+      cellDetailPanel.appendChild(ul);
+      cellDetailPanel.hidden = false;
+      return;
+    }
+
+    if (selectedDetail.type === 'question') {
+      var qStat = null;
+      for (var qsIdx = 0; qsIdx < stats.questionStats.length; qsIdx++) {
+        if (stats.questionStats[qsIdx].questionId === qId) {
+          qStat = stats.questionStats[qsIdx];
+          break;
+        }
+      }
+      if (!qStat) {
+        closeDetailPanel();
+        return;
+      }
+      titleEl.textContent = '題目 ' + qId + '：' + qTitleText;
+      titleWrap.appendChild(titleEl);
+
+      var stdDiv2 = document.createElement('div');
+      stdDiv2.className = 'detail-std-ans';
+      var firstRateText = qStat.firstTryRate === null ? '—' : Math.round(qStat.firstTryRate * 100) + '%';
+      var finalRateText = qStat.correctRate === null ? '—' : Math.round(qStat.correctRate * 100) + '%';
+      stdDiv2.textContent = '標準答案：' + stdAnsLabel + ' ｜ 已作答 ' + qStat.attemptedCount +
+        ' 人 ｜ 首次答對率 ' + firstRateText + ' ｜ 最終答對率 ' + finalRateText;
+      titleWrap.appendChild(stdDiv2);
+
+      header.appendChild(titleWrap);
+      header.appendChild(closeBtn);
+      cellDetailPanel.appendChild(header);
+
+      var dist = qStat.answerDistribution || [];
+      if (dist.length === 0) {
+        var emptyP = document.createElement('p');
+        emptyP.style.margin = '8px 0 0';
+        emptyP.style.color = 'var(--muted)';
+        emptyP.textContent = '尚無學生作答紀錄。';
+        cellDetailPanel.appendChild(emptyP);
+      } else {
+        var distHeader = document.createElement('div');
+        distHeader.style.marginTop = '8px';
+        distHeader.style.fontWeight = '700';
+        distHeader.textContent = '全班答案／選項分布：';
+        cellDetailPanel.appendChild(distHeader);
+
+        var maxStu = 1;
+        for (var d0 = 0; d0 < dist.length; d0++) {
+          if (dist[d0].studentCount > maxStu) maxStu = dist[d0].studentCount;
+        }
+        var dList = document.createElement('ul');
+        dList.className = 'dist-list';
+        for (var d1 = 0; d1 < dist.length; d1++) {
+          var item = dist[d1];
+          var dLi = document.createElement('li');
+          dLi.className = 'dist-item';
+
+          var ansSpan = document.createElement('span');
+          ansSpan.textContent = (item.correct ? '✓ ' : '× ') + global.CLTStats.formatAnswerDisplay(item.answer, qMeta);
+          ansSpan.style.fontWeight = '600';
+          ansSpan.style.color = item.correct ? '#15803d' : '#b91c1c';
+
+          var track = document.createElement('div');
+          track.className = 'dist-bar-track';
+          var fill = document.createElement('div');
+          fill.className = 'dist-bar-fill ' + (item.correct ? 'is-correct' : 'is-wrong');
+          fill.style.width = Math.round((item.studentCount / maxStu) * 100) + '%';
+          track.appendChild(fill);
+
+          var cntSpan = document.createElement('span');
+          cntSpan.style.color = 'var(--muted)';
+          cntSpan.textContent = item.studentCount + ' 人（' + item.attemptCount + ' 次）';
+
+          dLi.appendChild(ansSpan);
+          dLi.appendChild(track);
+          dLi.appendChild(cntSpan);
+          dList.appendChild(dLi);
+        }
+        cellDetailPanel.appendChild(dList);
+      }
+      cellDetailPanel.hidden = false;
+    }
+  }
+
   function renderDashboard() {
     var viewState = getEffectiveState();
     if (!currentSession || !viewState) {
       infoClass.textContent = '—';
       infoActivity.textContent = '—';
       infoJoinCode.textContent = '—';
+      projectJoinBtn.disabled = true;
       infoJoinLink.textContent = '—';
       infoJoinLink.href = '#';
       copyLinkBtn.disabled = true;
@@ -327,12 +716,21 @@
       endSessionBtn.disabled = true;
       exportCsvBtn.disabled = true;
       renderedSectionsKey = '';
+      renderedFilterKey = '';
+      secFilterBtns = {};
+      stuFilterBtns = {};
       renderedMatrixHeadKey = '';
+      renderedMatrixBodyKey = '';
+      headNodes = { qThById: {}, accThById: {}, qMetaMap: {} };
+      bodyRowNodes = [];
       sectionControlsEl.textContent = '';
       quickActionsEl.textContent = '';
+      sectionFilterBar.textContent = '';
+      studentFilterBar.textContent = '';
       matrixHead.textContent = '';
       matrixBody.textContent = '';
       qStatsBody.textContent = '';
+      closeDetailPanel();
       ackSummary.textContent = '請先建立新課堂或選擇現有課堂';
       ackUnconfirmed.textContent = '';
       ackOffline.textContent = '';
@@ -340,6 +738,8 @@
     }
 
     var act = findActivity(currentSession.activity_id);
+    var qMetaMap = global.CLTStats.buildQuestionMetaMap(act);
+    lastQMetaMap = qMetaMap;
     var ansBucket = answersBySession[currentSessionId] || { cursor: 0, list: [] };
     var qIds = getQuestionIdsForActivity(act, ansBucket.list);
     var isEnded = currentSession.status === 'ENDED' || viewState.sessionStatus === 'ENDED';
@@ -348,6 +748,7 @@
     infoClass.textContent = currentSession.class_name;
     infoActivity.textContent = act.title;
     infoJoinCode.textContent = currentSession.join_code;
+    projectJoinBtn.disabled = false;
     infoJoinLink.textContent = joinUrl;
     infoJoinLink.href = joinUrl;
     copyLinkBtn.disabled = false;
@@ -369,7 +770,7 @@
 
     // Section controls (updated in-place so buttons keep identity/focus across polls)
     var secKeys = Object.keys(viewState.sections || {});
-    ensureSectionControls(secKeys);
+    ensureSectionControls(secKeys, act);
     for (var si = 0; si < secKeys.length; si++) {
       var secId = secKeys[si];
       var isOpen = viewState.sections[secId] === 'OPEN';
@@ -386,7 +787,7 @@
       quickActionBtns[qbi].disabled = isEnded;
     }
 
-    // Compute stats (ansBucket loaded above for dynamic question ID inference)
+    // Compute stats
     var stats = global.CLTStats.computeDashboardStats({
       participants: currentParticipants,
       answers: ansBucket.list,
@@ -395,6 +796,11 @@
       nowMs: Date.now()
     });
     lastStats = { stats: stats, qIds: qIds };
+
+    var qStatById = Object.create(null);
+    for (var qsMapI = 0; qsMapI < stats.questionStats.length; qsMapI++) {
+      qStatById[stats.questionStats[qsMapI].questionId] = stats.questionStats[qsMapI];
+    }
 
     // Ack summary
     if (viewState.globalPaused) {
@@ -409,141 +815,345 @@
       ? '可能離線（超過 20 秒未同步）：' + stats.possiblyOffline.map(function (p) { return p.student_identifier; }).join('、')
       : '';
 
-    // Matrix header
-    matrixHead.textContent = '';
-    var hr = document.createElement('tr');
-    var fixedHeads = ['學生'].concat(qIds).concat(['完成題數', '首次答對率', '最終答對率', '最後同步', '已確認版本', '操作']);
-    for (var hi = 0; hi < fixedHeads.length; hi++) {
-      var th = document.createElement('th');
-      th.textContent = fixedHeads[hi];
-      hr.appendChild(th);
-    }
-    matrixHead.appendChild(hr);
+    // Toolbars & Filters
+    renderFilterBars(secKeys, act);
+    var visibleQIds = getVisibleQuestionIds(qIds, viewState);
+    var visibleRows = getVisibleRows(stats.rows, qIds);
 
-    // Matrix rows
-    matrixBody.textContent = '';
-    for (var ri = 0; ri < stats.rows.length; ri++) {
-      (function (row) {
+    // Group visible questions by Section
+    var secGroups = [];
+    var secTintById = Object.create(null);
+    for (var gi = 0; gi < visibleQIds.length; gi++) {
+      var gQid = visibleQIds[gi];
+      var gSec = gQid.charAt(0);
+      if (!secGroups.length || secGroups[secGroups.length - 1].secId !== gSec) {
+        var tIdx = secGroups.length % 2;
+        secTintById[gSec] = tIdx;
+        secGroups.push({ secId: gSec, title: findSectionTitle(act, gSec), count: 1, tintIdx: tIdx });
+      } else {
+        secGroups[secGroups.length - 1].count += 1;
+      }
+    }
+
+    // Matrix Header (3 rows: Section groups, Question IDs, Class accuracy summary; rebuilt only on structural change)
+    var hasQCols = visibleQIds.length > 0;
+    var headStructKey = act.id + '|' + visibleQIds.join(',') + '|' +
+      secGroups.map(function (g) { return g.secId + ':' + g.title; }).join(',');
+    if (headStructKey !== renderedMatrixHeadKey) {
+      renderedMatrixHeadKey = headStructKey;
+      headNodes = { qThById: {}, accThById: {}, secTintById: secTintById };
+      matrixHead.textContent = '';
+      var rowSpanAll = hasQCols ? 3 : 1;
+
+      var hr1 = document.createElement('tr');
+      var thStu = document.createElement('th');
+      thStu.className = 'col-student';
+      thStu.rowSpan = rowSpanAll;
+      thStu.textContent = '學生';
+      hr1.appendChild(thStu);
+
+      for (var sgi = 0; sgi < secGroups.length; sgi++) {
+        var grp = secGroups[sgi];
+        var thGrp = document.createElement('th');
+        thGrp.colSpan = grp.count;
+        thGrp.className = 'sec-group-th sec-tint-' + grp.tintIdx + ' sec-start';
+        thGrp.textContent = grp.title;
+        hr1.appendChild(thGrp);
+      }
+
+      var rightHeads = ['完成題數', '首次答對率', '最終答對率', '最後同步', '已確認版本', '操作'];
+      for (var rhi = 0; rhi < rightHeads.length; rhi++) {
+        var thRight = document.createElement('th');
+        thRight.rowSpan = rowSpanAll;
+        if (rhi === 0) thRight.className = 'sec-start';
+        thRight.textContent = rightHeads[rhi];
+        hr1.appendChild(thRight);
+      }
+      matrixHead.appendChild(hr1);
+
+      if (hasQCols) {
+        var hr2 = document.createElement('tr');
+        var hr3 = document.createElement('tr');
+        hr3.className = 'matrix-acc-row';
+
+        for (var vqi = 0; vqi < visibleQIds.length; vqi++) {
+          var qId = visibleQIds[vqi];
+          var sId = qId.charAt(0);
+          var isSecStartH = vqi === 0 || visibleQIds[vqi - 1].charAt(0) !== sId;
+          var tint = secTintById[sId] || 0;
+
+          var thQ = document.createElement('th');
+          var qBtn = document.createElement('button');
+          qBtn.type = 'button';
+          qBtn.className = 'q-head-btn';
+          qBtn.setAttribute('data-qid', qId);
+          qBtn.textContent = qId;
+          thQ.appendChild(qBtn);
+          hr2.appendChild(thQ);
+
+          var thAcc = document.createElement('th');
+          hr3.appendChild(thAcc);
+
+          headNodes.qThById[qId] = { th: thQ, btn: qBtn, tint: tint, isSecStart: isSecStartH };
+          headNodes.accThById[qId] = { th: thAcc, isSecStart: isSecStartH };
+        }
+
+        matrixHead.appendChild(hr2);
+        matrixHead.appendChild(hr3);
+      }
+    }
+
+    // Update header tooltips, selection highlight, and accuracy row in-place
+    for (var uqi = 0; uqi < visibleQIds.length; uqi++) {
+      var uQid = visibleQIds[uqi];
+      var hRef = headNodes.qThById[uQid];
+      var aRef = headNodes.accThById[uQid];
+      var qMetaH = qMetaMap[uQid];
+      var stdLabelH = global.CLTStats.formatCorrectAnswer(qMetaH);
+      var isQSelected = selectedDetail && selectedDetail.type === 'question' && selectedDetail.questionId === uQid;
+      if (hRef) {
+        hRef.th.className = 'q-head-th sec-tint-' + hRef.tint + (hRef.isSecStart ? ' sec-start' : '') + (isQSelected ? ' cell-selected' : '');
+        hRef.btn.title = uQid + (qMetaH && qMetaH.text ? '：' + qMetaH.text : '') + '｜標準答案：' + stdLabelH + '（點擊查看詳情）';
+      }
+      if (aRef) {
+        var qSt = qStatById[uQid];
+        var accCls = aRef.isSecStart ? 'sec-start' : '';
+        if (!qSt || qSt.correctRate === null) {
+          aRef.th.textContent = '—';
+          aRef.th.className = accCls;
+          aRef.th.title = '';
+        } else {
+          var pct = Math.round(qSt.correctRate * 100);
+          aRef.th.textContent = pct + '%';
+          aRef.th.className = (accCls ? accCls + ' ' : '') + (pct >= 80 ? 'acc-high' : (pct >= 50 ? 'acc-mid' : 'acc-low'));
+          aRef.th.title = uQid + ' 最終答對率 ' + pct + '%（' + qSt.finalCorrectCount + '/' + qSt.attemptedCount + ' 人）';
+        }
+      }
+    }
+
+    // Matrix Rows (rebuilt only when visible participant order or visible question columns change)
+    var bodyStructKey = visibleQIds.join(',') + '|' + visibleRows.map(function (r) { return r.participant.participant_id; }).join(',');
+    if (bodyStructKey !== renderedMatrixBodyKey) {
+      renderedMatrixBodyKey = bodyStructKey;
+      bodyRowNodes = [];
+      matrixBody.textContent = '';
+
+      for (var bri = 0; bri < visibleRows.length; bri++) {
+        var bRow = visibleRows[bri];
         var tr = document.createElement('tr');
         var tdId = document.createElement('td');
-        tdId.style.fontWeight = '700';
-        tdId.textContent = row.participant.student_identifier + (row.isOffline ? ' (離線?)' : '');
+        tdId.className = 'col-student';
         tr.appendChild(tdId);
 
-        for (var qk = 0; qk < qIds.length; qk++) {
-          (function (qId) {
-            var cell = row.cells[qId];
-            var td = document.createElement('td');
-            var lockMark = cell.locked && cell.data ? ' 🔒' : '';
-            if (cell.status === 'FIRST_CORRECT') {
-              td.className = 'cell-first-correct';
-              td.textContent = '✓' + lockMark;
-            } else if (cell.status === 'RETRY_CORRECT') {
-              td.className = 'cell-retry-correct';
-              td.textContent = '重試✓' + lockMark;
-            } else if (cell.status === 'WRONG') {
-              td.className = 'cell-wrong';
-              td.textContent = '×' + lockMark;
-            } else if (cell.status === 'LOCKED') {
-              td.className = 'cell-locked';
-              td.textContent = '🔒';
-            } else {
-              td.className = 'cell-unanswered';
-              td.textContent = '未答';
-            }
-            if (cell.data) {
-              td.addEventListener('click', function () {
-                showCellDetail(row.participant.student_identifier, qId, cell.data);
-              });
-            }
-            tr.appendChild(td);
-          })(qIds[qk]);
+        var qTds = {};
+        for (var bqk = 0; bqk < visibleQIds.length; bqk++) {
+          var bQid = visibleQIds[bqk];
+          var td = document.createElement('td');
+          td.setAttribute('data-pid', bRow.participant.participant_id);
+          td.setAttribute('data-qid', bQid);
+          tr.appendChild(td);
+          qTds[bQid] = td;
         }
 
         var tdComp = document.createElement('td');
-        tdComp.textContent = row.answeredCount + ' / ' + row.totalQuestions;
+        tdComp.className = 'sec-start';
         tr.appendChild(tdComp);
 
         var tdFirst = document.createElement('td');
-        tdFirst.textContent = row.firstTryAccuracy === null ? '—' : Math.round(row.firstTryAccuracy * 100) + '%';
         tr.appendChild(tdFirst);
 
         var tdFinal = document.createElement('td');
-        tdFinal.textContent = row.finalAccuracy === null ? '—' : Math.round(row.finalAccuracy * 100) + '%';
         tr.appendChild(tdFinal);
 
         var tdSeen = document.createElement('td');
-        tdSeen.textContent = row.participant.last_seen_at ? row.participant.last_seen_at.slice(11, 19) : '—';
         tr.appendChild(tdSeen);
 
         var tdAck = document.createElement('td');
-        tdAck.textContent = 'v' + (row.participant.last_acknowledged_state_version || 0);
         tr.appendChild(tdAck);
 
         var tdAct = document.createElement('td');
         var relBtn = document.createElement('button');
         relBtn.type = 'button';
-        relBtn.className = 'btn';
-        relBtn.style.padding = '3px 8px';
-        relBtn.style.fontSize = '12px';
-        relBtn.textContent = row.participant.is_released ? '已重設' : '重設裝置';
-        relBtn.disabled = isEnded || row.participant.is_released;
-        relBtn.addEventListener('click', function () {
-          mutateControl('releaseStudent', {
-            sessionId: currentSessionId,
-            participantId: row.participant.participant_id
-          }).then(function () {
-            return refreshDashboard();
-          });
-        });
+        relBtn.className = 'btn btn-sm';
+        relBtn.setAttribute('data-release-pid', bRow.participant.participant_id);
         tdAct.appendChild(relBtn);
         tr.appendChild(tdAct);
 
         matrixBody.appendChild(tr);
-      })(stats.rows[ri]);
+        bodyRowNodes.push({
+          tdId: tdId,
+          qTds: qTds,
+          tdComp: tdComp,
+          tdFirst: tdFirst,
+          tdFinal: tdFinal,
+          tdSeen: tdSeen,
+          tdAck: tdAck,
+          relBtn: relBtn
+        });
+      }
     }
+
+    // Update matrix row cells in-place
+    for (var ri = 0; ri < visibleRows.length; ri++) {
+      var row = visibleRows[ri];
+      var rNodes = bodyRowNodes[ri];
+      if (!rNodes) continue;
+
+      rNodes.tdId.textContent = getDisplayStudentName(row, ri) + (row.isOffline ? ' (離線?)' : '');
+
+      for (var qk = 0; qk < visibleQIds.length; qk++) {
+        var cQid = visibleQIds[qk];
+        var cell = row.cells[cQid];
+        var tdCell = rNodes.qTds[cQid];
+        if (!tdCell) continue;
+        var isSecStartC = qk === 0 || visibleQIds[qk - 1].charAt(0) !== cQid.charAt(0);
+        var lockMark = cell.locked && cell.data ? ' 🔒' : '';
+        var cls = '';
+        var txt = '';
+        if (cell.status === 'FIRST_CORRECT') {
+          cls = 'cell-first-correct';
+          txt = '✓' + lockMark;
+        } else if (cell.status === 'RETRY_CORRECT') {
+          cls = 'cell-retry-correct';
+          txt = '重試✓' + lockMark;
+        } else if (cell.status === 'WRONG') {
+          cls = 'cell-wrong';
+          txt = '×' + lockMark;
+        } else if (cell.status === 'LOCKED') {
+          cls = 'cell-locked';
+          txt = '🔒';
+        } else {
+          cls = 'cell-unanswered';
+          txt = '未答';
+        }
+        if (isSecStartC) cls += ' sec-start';
+        if (selectedDetail && selectedDetail.type === 'cell' &&
+            selectedDetail.participantId === row.participant.participant_id &&
+            selectedDetail.questionId === cQid) {
+          cls += ' cell-selected';
+        }
+        if (tdCell.className !== cls) tdCell.className = cls;
+        if (tdCell.textContent !== txt) tdCell.textContent = txt;
+
+        if (cell.data) {
+          var qMetaCell = qMetaMap[cQid];
+          var latestDisp = global.CLTStats.formatAnswerDisplay(cell.data.latestAnswer, qMetaCell);
+          var tip = cQid + '（作答 ' + cell.data.attemptCount + ' 次）最後答案：' + latestDisp + '（點擊查看詳情）';
+          if (tdCell.title !== tip) tdCell.title = tip;
+          tdCell.setAttribute('data-has-data', '1');
+        } else {
+          if (tdCell.title !== '') tdCell.title = '';
+          tdCell.setAttribute('data-has-data', '0');
+        }
+      }
+
+      rNodes.tdComp.textContent = row.answeredCount + ' / ' + row.totalQuestions;
+      rNodes.tdFirst.textContent = row.firstTryAccuracy === null ? '—' : Math.round(row.firstTryAccuracy * 100) + '%';
+      rNodes.tdFinal.textContent = row.finalAccuracy === null ? '—' : Math.round(row.finalAccuracy * 100) + '%';
+      rNodes.tdSeen.textContent = row.participant.last_seen_at ? row.participant.last_seen_at.slice(11, 19) : '—';
+      rNodes.tdAck.textContent = 'v' + (row.participant.last_acknowledged_state_version || 0);
+      rNodes.relBtn.textContent = row.participant.is_released ? '已重設' : '重設裝置';
+      rNodes.relBtn.disabled = isEnded || row.participant.is_released;
+    }
+
+    // Live-update open detail panel
+    renderDetailPanel(stats, qMetaMap);
 
     // Overall KPIs
     kpiJoined.textContent = String(stats.totalJoined);
     kpiAnswered.textContent = String(stats.answeredStudentCount);
     kpiCompleted.textContent = String(stats.completedAllCount);
     kpiAvgComp.textContent = Math.round(stats.avgCompletionRate * 100) + '%';
-    kpiMostMissed.textContent = stats.mostMissed
-      ? stats.mostMissed.questionId + '（' + Math.round(stats.mostMissed.correctRate * 100) + '% 對）'
-      : '暫無';
+    if (stats.mostMissed) {
+      var mmMeta = qMetaMap[stats.mostMissed.questionId];
+      kpiMostMissed.textContent = stats.mostMissed.questionId + '（' + Math.round(stats.mostMissed.correctRate * 100) + '% 對）';
+      kpiMostMissed.title = mmMeta && mmMeta.text ? (stats.mostMissed.questionId + '：' + mmMeta.text) : '';
+    } else {
+      kpiMostMissed.textContent = '暫無';
+      kpiMostMissed.title = '';
+    }
 
-    // Per-question stats
+    // Per-question stats (Area D)
+    function makeRateCell(rate) {
+      var td = document.createElement('td');
+      if (rate === null) {
+        td.textContent = '—';
+        return td;
+      }
+      var pct = Math.round(rate * 100);
+      var wrap = document.createElement('div');
+      wrap.className = 'rate-cell';
+      var bar = document.createElement('span');
+      bar.className = 'rate-bar';
+      var fill = document.createElement('span');
+      fill.className = 'rate-bar-fill' + (pct < 50 ? ' is-low' : (pct < 80 ? ' is-mid' : ''));
+      fill.style.width = pct + '%';
+      bar.appendChild(fill);
+      var txt = document.createElement('span');
+      txt.textContent = pct + '%';
+      if (pct < 50) {
+        txt.style.color = '#b91c1c';
+        txt.style.fontWeight = '700';
+      }
+      wrap.appendChild(bar);
+      wrap.appendChild(txt);
+      td.appendChild(wrap);
+      return td;
+    }
+
     qStatsBody.textContent = '';
     for (var qsi = 0; qsi < stats.questionStats.length; qsi++) {
-      var qs = stats.questionStats[qsi];
-      var qtr = document.createElement('tr');
-      var c1 = document.createElement('td'); c1.textContent = qs.questionId;
-      var c2 = document.createElement('td'); c2.textContent = String(qs.attemptedCount);
-      var c3 = document.createElement('td'); c3.textContent = qs.firstTryRate === null ? '—' : Math.round(qs.firstTryRate * 100) + '%';
-      var c4 = document.createElement('td'); c4.textContent = qs.correctRate === null ? '—' : Math.round(qs.correctRate * 100) + '%';
-      qtr.appendChild(c1); qtr.appendChild(c2); qtr.appendChild(c3); qtr.appendChild(c4);
-      qStatsBody.appendChild(qtr);
-    }
-  }
+      (function (qsItem) {
+        var qMetaRow = qMetaMap[qsItem.questionId];
+        var qtr = document.createElement('tr');
 
-  function showCellDetail(studentId, qId, cellData) {
-    cellDetailPanel.textContent = '';
-    var title = document.createElement('strong');
-    title.textContent = studentId + ' — 題目 ' + qId + ' 作答紀錄（共 ' + cellData.attempts.length + ' 次）：';
-    cellDetailPanel.appendChild(title);
+        var c1 = document.createElement('td');
+        var c1Btn = document.createElement('button');
+        c1Btn.type = 'button';
+        c1Btn.className = 'q-head-btn';
+        c1Btn.textContent = qsItem.questionId;
+        c1Btn.addEventListener('click', function () {
+          selectedDetail = { type: 'question', questionId: qsItem.questionId };
+          renderDashboard();
+          cellDetailPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+        c1.appendChild(c1Btn);
 
-    var ul = document.createElement('ul');
-    ul.style.margin = '6px 0 0';
-    for (var i = 0; i < cellData.attempts.length; i++) {
-      var a = cellData.attempts[i];
-      var li = document.createElement('li');
-      li.textContent = '第 ' + a.attempt + ' 次：答案「' + a.answer + '」— ' +
-        (a.correct ? '正確' : '錯誤') + '（耗時 ' + Math.round((a.duration_ms || 0) / 1000) + ' 秒，伺服器時間 ' +
-        (a.server_timestamp ? a.server_timestamp.slice(11, 19) : '') + '）';
-      ul.appendChild(li);
+        var cText = document.createElement('td');
+        cText.className = 'q-text-cell';
+        cText.textContent = qMetaRow && qMetaRow.text ? qMetaRow.text : '—';
+
+        var cAns = document.createElement('td');
+        cAns.className = 'q-ans-cell';
+        cAns.textContent = global.CLTStats.formatCorrectAnswer(qMetaRow);
+
+        var c2 = document.createElement('td');
+        c2.textContent = String(qsItem.attemptedCount);
+
+        var c3 = makeRateCell(qsItem.firstTryRate);
+        var c4 = makeRateCell(qsItem.correctRate);
+
+        var cWrong = document.createElement('td');
+        cWrong.className = 'q-ans-cell';
+        if (qsItem.topWrongAnswer) {
+          cWrong.textContent = global.CLTStats.formatAnswerDisplay(qsItem.topWrongAnswer.answer, qMetaRow) +
+            '（' + qsItem.topWrongAnswer.studentCount + ' 人）';
+          cWrong.style.color = '#b91c1c';
+        } else {
+          cWrong.textContent = '—';
+          cWrong.style.color = 'var(--muted)';
+        }
+
+        qtr.appendChild(c1);
+        qtr.appendChild(cText);
+        qtr.appendChild(cAns);
+        qtr.appendChild(c2);
+        qtr.appendChild(c3);
+        qtr.appendChild(c4);
+        qtr.appendChild(cWrong);
+        qStatsBody.appendChild(qtr);
+      })(stats.questionStats[qsi]);
     }
-    cellDetailPanel.appendChild(ul);
-    cellDetailPanel.hidden = false;
   }
 
   var controlChain = Promise.resolve();
@@ -594,34 +1204,62 @@
     return controlChain;
   }
 
+  function renderSessionOptions(list) {
+    allSessions = list || [];
+    sessionSelect.textContent = '';
+    if (allSessions.length === 0) {
+      var emptyOpt = document.createElement('option');
+      emptyOpt.value = '';
+      emptyOpt.textContent = '（尚無課堂，請先建立）';
+      sessionSelect.appendChild(emptyOpt);
+      showAllSessionsWrap.hidden = true;
+      currentSessionId = '';
+      currentSession = null;
+      currentState = null;
+      renderDashboard();
+      return [];
+    }
+
+    var endedCount = 0;
+    for (var ei = 0; ei < allSessions.length; ei++) {
+      if (allSessions[ei].status === 'ENDED') endedCount += 1;
+    }
+    showAllSessionsWrap.hidden = endedCount <= 10;
+    if (showAllSessionsLabel) {
+      showAllSessionsLabel.textContent = '顯示全部歷史課堂（共 ' + allSessions.length + ' 堂）';
+    }
+
+    var visibleList = [];
+    var keptEnded = 0;
+    for (var i = 0; i < allSessions.length; i++) {
+      var s = allSessions[i];
+      if (showAllSessions || s.status !== 'ENDED' || s.session_id === currentSessionId || keptEnded < 10) {
+        visibleList.push(s);
+        if (s.status === 'ENDED') keptEnded += 1;
+      }
+    }
+
+    for (var vi = 0; vi < visibleList.length; vi++) {
+      var item = visibleList[vi];
+      var opt = document.createElement('option');
+      opt.value = item.session_id;
+      opt.textContent = item.class_name + ' | ' + item.join_code + ' | ' + item.activity_id + ' (' + item.status + ')';
+      sessionSelect.appendChild(opt);
+    }
+    return visibleList;
+  }
+
   function loadSessionsList(selectId) {
     return callTeacherApi('listSessions', {}).then(function (res) {
       if (!res || !res.ok) return;
       var list = res.data.sessions || [];
-      sessionSelect.textContent = '';
-      if (list.length === 0) {
-        var emptyOpt = document.createElement('option');
-        emptyOpt.value = '';
-        emptyOpt.textContent = '（尚無課堂，請先建立）';
-        sessionSelect.appendChild(emptyOpt);
-        currentSessionId = '';
-        currentSession = null;
-        currentState = null;
-        renderDashboard();
-        return;
-      }
-      for (var i = 0; i < list.length; i++) {
-        var s = list[i];
-        var opt = document.createElement('option');
-        opt.value = s.session_id;
-        opt.textContent = s.class_name + ' | ' + s.join_code + ' | ' + s.activity_id + ' (' + s.status + ')';
-        sessionSelect.appendChild(opt);
-      }
       if (selectId) {
         currentSessionId = selectId;
       } else if (!currentSessionId || !list.some(function (x) { return x.session_id === currentSessionId; })) {
-        currentSessionId = list[0].session_id;
+        currentSessionId = list.length > 0 ? list[0].session_id : '';
       }
+      renderSessionOptions(list);
+      if (!currentSessionId) return;
       sessionSelect.value = currentSessionId;
       return refreshDashboard();
     });
@@ -697,22 +1335,39 @@
         return;
       }
       showError('');
+      archiveResultEl.hidden = true;
       currentSessionId = res.data.session.session_id;
       currentSession = res.data.session;
       currentState = res.data.state;
       currentParticipants = [];
       answersBySession[currentSessionId] = { cursor: 0, list: [] };
+      sectionFilter = 'ALL';
+      selectedDetail = null;
       announcementInput.value = '';
-      loadSessionsList(currentSessionId);
+      return Promise.all([loadSessionsList(currentSessionId), refreshStorageStats()]);
     });
   });
 
   sessionSelect.addEventListener('change', function () {
     currentSessionId = sessionSelect.value;
     currentState = null;
-    cellDetailPanel.hidden = true;
+    sectionFilter = 'ALL';
+    closeDetailPanel();
     announcementInput.value = '';
     refreshDashboard();
+  });
+
+  if (showAllSessionsChk) {
+    showAllSessionsChk.addEventListener('change', function () {
+      showAllSessions = Boolean(showAllSessionsChk.checked);
+      renderSessionOptions(allSessions);
+      if (currentSessionId) sessionSelect.value = currentSessionId;
+    });
+  }
+
+  toggleAnonBtn.addEventListener('click', function () {
+    anonymousMode = !anonymousMode;
+    renderDashboard();
   });
 
   pauseAllBtn.addEventListener('click', function () {
@@ -748,7 +1403,94 @@
     endConfirmBar.hidden = true;
     mutateControl('endSession', { sessionId: currentSessionId }, function (draft) {
       draft.sessionStatus = 'ENDED';
+    }).then(function () {
+      return Promise.all([loadSessionsList(currentSessionId), refreshStorageStats()]);
     });
+  });
+
+  archiveSessionsBtn.addEventListener('click', function () {
+    archiveResultEl.hidden = true;
+    archiveConfirmBar.hidden = false;
+  });
+  cancelArchiveBtn.addEventListener('click', function () {
+    archiveConfirmBar.hidden = true;
+  });
+  confirmArchiveBtn.addEventListener('click', function () {
+    archiveConfirmBar.hidden = true;
+    confirmArchiveBtn.disabled = true;
+    archiveSessionsBtn.disabled = true;
+    showError('');
+    callTeacherApi('archiveEndedSessions', {}).then(function (res) {
+      if (!res || !res.ok) {
+        showError((res && res.error && res.error.message) || '封存失敗');
+        return;
+      }
+      var d = res.data || {};
+      answersBySession = {};
+      currentParticipants = [];
+      closeDetailPanel();
+      archiveResultEl.textContent = '';
+      var msg = document.createElement('span');
+      msg.textContent = '已封存 ' + (d.archivedSessions || 0) + ' 堂課（' + (d.archivedAnswers || 0) + ' 筆作答紀錄）。';
+      archiveResultEl.appendChild(msg);
+      if (d.archiveSpreadsheetUrl) {
+        var link = document.createElement('a');
+        link.href = d.archiveSpreadsheetUrl;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.style.marginLeft = '6px';
+        link.textContent = '開啟歷史封存試算表';
+        archiveResultEl.appendChild(link);
+      }
+      archiveResultEl.hidden = false;
+      return Promise.all([loadSessionsList(), refreshStorageStats()]);
+    }).catch(function (err) {
+      showError(err.message || '封存失敗');
+    }).then(function () {
+      confirmArchiveBtn.disabled = false;
+      renderStorageBar();
+    });
+  });
+
+  function openQrModal() {
+    if (!currentSession) return;
+    var act = findActivity(currentSession.activity_id);
+    var joinUrl = buildJoinUrl(currentSession);
+    qrModalMeta.textContent = currentSession.class_name + ' ｜ ' + act.title;
+    qrModalCode.textContent = currentSession.join_code;
+    qrModalUrl.textContent = joinUrl;
+    qrModalUrl.href = joinUrl;
+    qrModalSvg.innerHTML = '';
+    if (global.CLTQrCode && typeof global.CLTQrCode.toSvg === 'function') {
+      try {
+        qrModalSvg.innerHTML = global.CLTQrCode.toSvg(joinUrl, 260);
+      } catch (eQr) {
+        qrModalSvg.textContent = '無法產生 QR Code：' + eQr.message;
+      }
+    }
+    qrModal.hidden = false;
+  }
+
+  function closeQrModal() {
+    qrModal.hidden = true;
+  }
+
+  projectJoinBtn.addEventListener('click', openQrModal);
+  qrModalClose.addEventListener('click', closeQrModal);
+  qrModalBackdrop.addEventListener('click', closeQrModal);
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && !qrModal.hidden) {
+      closeQrModal();
+    }
+  });
+  qrModalCopy.addEventListener('click', function () {
+    var url = qrModalUrl.href;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () {
+        qrModalCopy.textContent = '已複製';
+        setTimeout(function () { qrModalCopy.textContent = '複製連結'; }, 1500);
+      });
+    }
   });
 
   copyLinkBtn.addEventListener('click', function () {
@@ -763,7 +1505,7 @@
 
   exportCsvBtn.addEventListener('click', function () {
     if (!lastStats || !currentSession) return;
-    var csv = global.CLTStats.buildSessionCsv(lastStats.stats, lastStats.qIds);
+    var csv = global.CLTStats.buildSessionCsv(lastStats.stats, lastStats.qIds, lastQMetaMap);
     var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
@@ -776,7 +1518,7 @@
   });
 
   refreshBtn.addEventListener('click', function () {
-    loadActivityRegistry().then(refreshDashboard);
+    Promise.all([loadActivityRegistry(), refreshDashboard(), refreshStorageStats()]);
   });
 
   if (resetDemoBtn) {
@@ -787,13 +1529,16 @@
         currentSession = null;
         currentState = null;
         currentParticipants = [];
-        cellDetailPanel.hidden = true;
-        loadSessionsList();
+        sectionFilter = 'ALL';
+        studentFilter = 'ALL';
+        archiveResultEl.hidden = true;
+        closeDetailPanel();
+        return Promise.all([loadSessionsList(), refreshStorageStats()]);
       });
     });
   }
 
-  Promise.all([loadActivityRegistry(), loadSessionsList()]).then(function () {
+  Promise.all([loadActivityRegistry(), loadSessionsList(), refreshStorageStats()]).then(function () {
     pollTimer = setInterval(function () {
       if (controlPendingCount === 0) {
         refreshDashboard();

@@ -386,3 +386,43 @@ test('monotonic state versions, session isolation, teacher actions blocked on st
   const d1 = CLTTeacherCore.handle('getDashboard', { sessionId: s1.session_id, answersCursor: 0 }, env.adapters);
   assert.ok(d1.data.answers.some((r) => r.event_id === 'ev_b_keep_01'));
 });
+
+test('getStorageStats and archiveEndedSessions guard active sessions and move ended data', () => {
+  const env = makeEnv();
+  const s1 = CLTTeacherCore.handle('createSession', { className: '2A', activityId: 'MATH-POC-001' }, env.adapters).data.session;
+  const s2 = CLTTeacherCore.handle('createSession', { className: '2B', activityId: 'MATH-POC-001' }, env.adapters).data.session;
+
+  const a1 = CLTStudentCore.handle('joinSession', { joinCode: s1.join_code, className: '2A', studentNo: 1, activityId: 'MATH-POC-001' }, env.adapters).data;
+  CLTStudentCore.handle('sync', {
+    token: a1.token, sessionId: s1.session_id, ackStateVersion: 1,
+    answers: [makeAns({ eventId: 'ev_arch_01', answer: '8' })]
+  }, env.adapters);
+
+  CLTTeacherCore.handle('endSession', { sessionId: s1.session_id }, env.adapters);
+
+  const st1 = CLTTeacherCore.handle('getStorageStats', {}, env.adapters);
+  assert.equal(st1.ok, true);
+  assert.equal(st1.data.sessions, 2);
+  assert.equal(st1.data.activeSessions, 1);
+  assert.equal(st1.data.endedSessions, 1);
+  assert.equal(st1.data.answers, 1);
+
+  // Refuses while s2 is still ACTIVE
+  const blocked = CLTTeacherCore.handle('archiveEndedSessions', {}, env.adapters);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.error.code, 'INVALID_REQUEST');
+
+  // End s2 and archive
+  CLTTeacherCore.handle('endSession', { sessionId: s2.session_id }, env.adapters);
+  const arch = CLTTeacherCore.handle('archiveEndedSessions', {}, env.adapters);
+  assert.equal(arch.ok, true);
+  assert.equal(arch.data.archivedSessions, 2);
+  assert.equal(arch.data.archivedParticipants, 1);
+  assert.equal(arch.data.archivedAnswers, 1);
+  assert.equal(arch.data.remainingSessions, 0);
+
+  const st2 = CLTTeacherCore.handle('getStorageStats', {}, env.adapters);
+  assert.equal(st2.data.sessions, 0);
+  assert.equal(st2.data.answers, 0);
+  assert.equal(st2.data.archivedSessions, 2);
+});

@@ -228,6 +228,73 @@ var CLTMemoryStore = (function () {
           return String(b.created_at).localeCompare(String(a.created_at));
         });
         return out;
+      },
+      getStorageStats: function () {
+        var db = readDb();
+        var activeSessions = 0;
+        var endedSessions = 0;
+        for (var i = 0; i < db.sessions.length; i++) {
+          if (db.sessions[i].status === 'ENDED') endedSessions += 1;
+          else activeSessions += 1;
+        }
+        return {
+          sessions: db.sessions.length,
+          activeSessions: activeSessions,
+          endedSessions: endedSessions,
+          participants: db.participants.length,
+          answers: db.answers.length,
+          controlLogs: db.controlLogs.length,
+          archivedSessions: (db.archived && Array.isArray(db.archived.sessions)) ? db.archived.sessions.length : 0,
+          archiveConfigured: true,
+          archiveSpreadsheetUrl: ''
+        };
+      },
+      archiveEndedSessions: function (sessionIds) {
+        var db = readDb();
+        var idSet = Object.create(null);
+        for (var i = 0; i < (sessionIds || []).length; i++) {
+          idSet[String(sessionIds[i])] = true;
+        }
+        if (!db.archived) {
+          db.archived = emptyData();
+        }
+        function partition(list, archList) {
+          var keep = [];
+          var moved = 0;
+          for (var j = 0; j < list.length; j++) {
+            var item = list[j];
+            if (idSet[String(item.session_id)]) {
+              archList.push(copy(item));
+              moved += 1;
+            } else {
+              keep.push(item);
+            }
+          }
+          return { keep: keep, moved: moved };
+        }
+        var pSess = partition(db.sessions, db.archived.sessions);
+        var pPart = partition(db.participants, db.archived.participants);
+        var pAns = partition(db.answers, db.archived.answers);
+        var pState = partition(db.classroomStates, db.archived.classroomStates);
+        var pLogs = partition(db.controlLogs, db.archived.controlLogs);
+
+        db.sessions = pSess.keep;
+        db.participants = pPart.keep;
+        db.answers = pAns.keep;
+        db.classroomStates = pState.keep;
+        db.controlLogs = pLogs.keep;
+        writeDb(db);
+
+        return {
+          archivedSessions: pSess.moved,
+          archivedParticipants: pPart.moved,
+          archivedAnswers: pAns.moved,
+          archivedClassroomStates: pState.moved,
+          archivedControlLogs: pLogs.moved,
+          remainingSessions: db.sessions.length,
+          archiveSpreadsheetId: 'demo-local-archive',
+          archiveSpreadsheetUrl: ''
+        };
       }
     };
   }

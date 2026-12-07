@@ -39,7 +39,25 @@ function makeTeacherAdapters_() {
   var store = CLTSheetsStore.create({
     spreadsheetId: getTeacherSpreadsheetId_(),
     cache: cache,
-    teacherSingleWriter: true
+    teacherSingleWriter: true,
+    getArchiveInfo: function () {
+      var aid = PropertiesService.getScriptProperties().getProperty('ARCHIVE_SPREADSHEET_ID') || '';
+      return {
+        configured: Boolean(aid),
+        url: aid ? ('https://docs.google.com/spreadsheets/d/' + aid + '/edit') : ''
+      };
+    },
+    getOrCreateArchiveSpreadsheet: function () {
+      var sp = PropertiesService.getScriptProperties();
+      var aid = sp.getProperty('ARCHIVE_SPREADSHEET_ID');
+      if (aid) {
+        return SpreadsheetApp.openById(aid);
+      }
+      var newSs = SpreadsheetApp.create('Classroom Live Tracker — 歷史封存');
+      sp.setProperty('ARCHIVE_SPREADSHEET_ID', newSs.getId());
+      CLTSheetsStore.setupSheets(newSs);
+      return newSs;
+    }
   });
   return {
     store: store,
@@ -114,4 +132,15 @@ function setupSheets() {
     throw new Error('請先設定 Script Property SPREADSHEET_ID 或綁定 Google Sheets');
   }
   return CLTSheetsStore.setupSheets(ss);
+}
+
+// Run manually from Apps Script editor to archive ended sessions
+function archiveEndedSessions() {
+  assertTeacherAuthorized_();
+  return CLTTeacherCore.handle('archiveEndedSessions', {}, makeTeacherAdapters_());
+}
+
+// Optional time-driven trigger entrypoint (runs under deployer authority without active web session)
+function archiveEndedSessionsTrigger() {
+  return CLTTeacherCore.handle('archiveEndedSessions', {}, makeTeacherAdapters_());
 }

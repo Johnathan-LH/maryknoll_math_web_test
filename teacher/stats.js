@@ -2,6 +2,57 @@
 var CLTStats = (function () {
   'use strict';
 
+  function buildQuestionMetaMap(activity) {
+    var map = Object.create(null);
+    if (!activity || !Array.isArray(activity.sections)) return map;
+    for (var i = 0; i < activity.sections.length; i++) {
+      var sec = activity.sections[i];
+      var qs = (sec && sec.questions) || [];
+      for (var j = 0; j < qs.length; j++) {
+        var q = qs[j];
+        if (!q || !q.id) continue;
+        map[q.id] = {
+          id: q.id,
+          text: q.text || '',
+          answer: q.answer,
+          answerLabel: q.answerLabel || '',
+          options: q.options || null,
+          sectionId: sec.id || q.id.charAt(0),
+          sectionTitle: sec.title || ('Section ' + (sec.id || q.id.charAt(0)))
+        };
+      }
+    }
+    return map;
+  }
+
+  function formatAnswerDisplay(rawAnswer, qMeta) {
+    var raw = String(rawAnswer === undefined || rawAnswer === null ? '' : rawAnswer);
+    if (!raw) return '（空白）';
+    if (qMeta && qMeta.options && Object.prototype.hasOwnProperty.call(qMeta.options, raw)) {
+      return String(qMeta.options[raw]);
+    }
+    var disp = raw.replace(/\b_\b/g, '未填').replace(/^_\s*,/g, '未填,').replace(/,\s*_$/g, ',未填');
+    var mR = disp.match(/^\(([^,]+),([^)]+)\),r=(.+)$/);
+    if (mR) {
+      return '圓心 (' + mR[1] + ', ' + mR[2] + ')，r = ' + mR[3];
+    }
+    var mR2 = disp.match(/^\(([^,]+),([^)]+)\),r2=(.+)$/);
+    if (mR2) {
+      return '圓心 (' + mR2[1] + ', ' + mR2[2] + ')，r² = ' + mR2[3];
+    }
+    var mY = disp.match(/^y=([^,]+),(.+)$/);
+    if (mY) {
+      return 'y = ' + mY[1] + ', ' + mY[2];
+    }
+    return raw;
+  }
+
+  function formatCorrectAnswer(qMeta) {
+    if (!qMeta) return '—';
+    if (qMeta.answerLabel) return String(qMeta.answerLabel);
+    return formatAnswerDisplay(qMeta.answer, qMeta);
+  }
+
   function computeDashboardStats(params) {
     var participants = params.participants || [];
     var answers = params.answers || [];
@@ -142,6 +193,7 @@ var CLTStats = (function () {
       var finalCorrect = 0;
       var firstCorrect = 0;
       var wrongOnly = 0;
+      var distMap = Object.create(null);
       for (var r = 0; r < rows.length; r++) {
         var c = rows[r].cells[qId];
         if (c && c.data) {
@@ -149,8 +201,51 @@ var CLTStats = (function () {
           if (c.data.finalCorrect) finalCorrect += 1;
           else wrongOnly += 1;
           if (c.data.firstCorrect) firstCorrect += 1;
+
+          var studentSeenAns = Object.create(null);
+          var atts = c.data.attempts || [];
+          for (var ai = 0; ai < atts.length; ai++) {
+            var aRec = atts[ai];
+            var ansKey = String(aRec.answer === undefined || aRec.answer === null ? '' : aRec.answer);
+            if (!distMap[ansKey]) {
+              distMap[ansKey] = {
+                answer: ansKey,
+                correct: Boolean(aRec.correct),
+                studentCount: 0,
+                attemptCount: 0
+              };
+            }
+            if (aRec.correct) distMap[ansKey].correct = true;
+            distMap[ansKey].attemptCount += 1;
+            if (!studentSeenAns[ansKey]) {
+              studentSeenAns[ansKey] = true;
+              distMap[ansKey].studentCount += 1;
+            }
+          }
         }
       }
+      var distKeys = Object.keys(distMap);
+      var answerDistribution = [];
+      for (var dk = 0; dk < distKeys.length; dk++) {
+        answerDistribution.push(distMap[distKeys[dk]]);
+      }
+      answerDistribution.sort(function (a, b) {
+        if (b.studentCount !== a.studentCount) return b.studentCount - a.studentCount;
+        if (b.attemptCount !== a.attemptCount) return b.attemptCount - a.attemptCount;
+        return String(a.answer).localeCompare(String(b.answer));
+      });
+      var topWrongAnswer = null;
+      for (var di = 0; di < answerDistribution.length; di++) {
+        if (!answerDistribution[di].correct) {
+          topWrongAnswer = {
+            answer: answerDistribution[di].answer,
+            studentCount: answerDistribution[di].studentCount,
+            attemptCount: answerDistribution[di].attemptCount
+          };
+          break;
+        }
+      }
+
       var wrongOrRetry = attempted - firstCorrect;
       var qStat = {
         questionId: qId,
@@ -159,7 +254,9 @@ var CLTStats = (function () {
         firstCorrectCount: firstCorrect,
         wrongOnlyCount: wrongOnly,
         correctRate: attempted > 0 ? (finalCorrect / attempted) : null,
-        firstTryRate: attempted > 0 ? (firstCorrect / attempted) : null
+        firstTryRate: attempted > 0 ? (firstCorrect / attempted) : null,
+        answerDistribution: answerDistribution,
+        topWrongAnswer: topWrongAnswer
       };
       questionStats.push(qStat);
       if (attempted > 0) {
@@ -204,7 +301,7 @@ var CLTStats = (function () {
     return s;
   }
 
-  function buildSessionCsv(stats, questionIds) {
+  function buildSessionCsv(stats, questionIds, questionMetaMap) {
     var qIds = questionIds || ['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3'];
     var headers = ['學號', '完成題數', '總題數', '首次答對率', '最終答對率', '最後同步時間', '已確認版本'];
     for (var i = 0; i < qIds.length; i++) {
@@ -226,9 +323,16 @@ var CLTStats = (function () {
         row.participant.last_acknowledged_state_version || 0
       ];
       for (var q = 0; q < qIds.length; q++) {
-        var c = row.cells[qIds[q]];
+        var qid = qIds[q];
+        var c = row.cells[qid];
+        var ansCell = '';
+        if (c && c.data) {
+          ansCell = questionMetaMap
+            ? formatAnswerDisplay(c.data.latestAnswer, questionMetaMap[qid])
+            : c.data.latestAnswer;
+        }
         line.push(c ? c.status : 'UNANSWERED');
-        line.push(c && c.data ? c.data.latestAnswer : '');
+        line.push(ansCell);
         line.push(c && c.data ? c.data.attemptCount : 0);
       }
       lines.push(line.map(escapeCsvCell).join(','));
@@ -239,6 +343,9 @@ var CLTStats = (function () {
   }
 
   return {
+    buildQuestionMetaMap: buildQuestionMetaMap,
+    formatAnswerDisplay: formatAnswerDisplay,
+    formatCorrectAnswer: formatCorrectAnswer,
     computeDashboardStats: computeDashboardStats,
     escapeCsvCell: escapeCsvCell,
     buildSessionCsv: buildSessionCsv
