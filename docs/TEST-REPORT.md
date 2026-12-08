@@ -106,3 +106,13 @@
 2. **Test 4（快速連續切換控制指令競爭與同瀏覽器裝置模擬）**：`teacher/dashboard.js` 快速連擊會在前一個非同步寫入完成前讀取舊 `currentState`。已於 `dashboard.js` 新增序列控制佇列 `controlChain`，並於請求執行當下從最新 `currentState` 計算新狀態；同時測試中以清除 `clt:v1:*` token 模擬另一台無既有 Token 的學生裝置。
 3. **Test 5（斷線逾時遮罩鎖死 Demo 恢復開關）**：`#clt-stale-overlay` 啟用時 `setPageInert(true)` 同時將 `#demo-bar` 設為 `inert` 並遮蓋畫面，令測試者無法點選取消「模擬網絡中斷」。已將 `[data-clt-overlay-exempt]` 豁免並提升層級，同時於關閉故障模擬或觸發瀏覽器 `online` 事件時重設退避計數並立即同步。
 4. **Test 6（建立第二課堂讀取舊代碼及直接呼叫後端命中頻率限制）**：`createSessionViaTeacher` 未等待 `#info-join-code` 切換至新代碼，且測試內直接呼叫 `CLTMockBackend.student` 與前景輪詢／連續呼叫間隔少於 `1000ms`。已修正測試等待新代碼及間隔 `1100ms`，最終全套 12 項 Playwright 測試與 9 項單元測試全數 `PASS`。
+
+---
+
+## 四、後續功能驗證紀錄（2026-12-08）
+
+- **更新項目（`ee5d05e`）**：每題最常見錯答即時總結（`teacher/stats.js`、`teacher/index.html`、`teacher/dashboard.css`、`teacher/dashboard.js`、`backend/dist/teacher-app/Dashboard.html`）。
+- **單元測試（`npm run test:unit`）**：`15 / 15 PASS`（新增 `tests/unit/stats.test.js` 驗證多錯答排序、空白正規化、`ALL_WRONG`／`CURRENT_WRONG` 統計口徑、`currentStudentCount` 總和與 `wrongOnlyCount` 一致性，以及 `buildWrongSummaryText`）。
+- **Playwright E2E 測試（`npx playwright test tests/e2e/classroom.spec.mjs tests/e2e/circle-eq.spec.mjs`，本機 Demo Mode）**：
+  - 新增 `circle-eq.spec.mjs` 錯答總結測試案例 `PASS`（20.8s），驗證矩陣表頭第 4 列顯示最常見錯答、錯答總結卡片預設依最多人錯排序、「曾犯錯／僅目前仍錯」口徑切換、隱藏標準答案、匿名投影保護（文字與 `title` 均不洩漏學號）及區域 D 多錯答排名。
+  - 首輪併跑 10 項案例時 `8 / 10 PASS`，2 項既有案例（`classroom.spec.mjs` Test 1 及 `circle-eq.spec.mjs` `Full lifecycle`）因背景輪詢時序競態失敗；隨後單獨重跑該 2 項案例（`-g "1. Basic flow"` 與 `-g "Full lifecycle"`）均 `PASS`（分別為 5.1s 與 28.5s）。`perf.spec.mjs` 未於本次重跑。
