@@ -359,4 +359,96 @@ test.describe('Classroom Live Tracker E2E', () => {
     await expect(teacher.locator('#matrix-body')).toContainText('9 / 9', { timeout: 10000 });
     await context.close();
   });
+
+  test('8. Self-release, two-step online takeover with progress restore, and teacher policy + clean reset', async ({ browser }) => {
+    const context = await browser.newContext();
+    const teacher = await context.newPage();
+    const code = await createSessionViaTeacher(teacher);
+
+    // 1. Student joins, answers A1, clicks leave -> frees slot immediately for another tab
+    const s1 = await joinStudentTab(context, code, '01');
+    await s1.fill('#input-A1', '8');
+    await s1.click('#submit-A1');
+    await expect(s1.locator('#feedback-A1')).toContainText('答對了');
+    // Wait until A1 syncs to DB
+    await expect.poll(async () => {
+      const d = await teacher.evaluate(() => window.CLTMockBackend.dump());
+      return d.answers.filter((a) => a.question_id === 'A1').length;
+    }, { timeout: 10000 }).toBe(1);
+
+    await s1.click('#leave-btn');
+    await expect(s1.locator('#join-card')).toBeVisible();
+
+    // New tab without local token joins 2A01 immediately and recovers A1 progress
+    const s2 = await context.newPage();
+    await s2.goto('/activities/math-demo.html?pollMs=800');
+    await s2.evaluate(() => {
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith('clt:v1:'))
+        .forEach((k) => localStorage.removeItem(k));
+    });
+    await s2.fill('#join-code', code);
+    await s2.fill('#class-name', '2A');
+    await s2.selectOption('#student-no', '01');
+    await s2.click('#join-submit-btn');
+    await expect(s2.locator('#work-area')).toBeVisible();
+    await expect(s2.locator('#feedback-A1')).toContainText('答對了', { timeout: 10000 });
+
+    // 2. While s2 is online, s3 tries 2A01 -> sees conflict + takeover button, teacher sees alert -> s3 confirms takeover
+    const s3 = await context.newPage();
+    await s3.goto('/activities/math-demo.html?pollMs=800');
+    await s3.fill('#join-code', code);
+    await s3.fill('#class-name', '2A');
+    await s3.selectOption('#student-no', '01');
+    await s3.evaluate(() => {
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith('clt:v1:'))
+        .forEach((k) => localStorage.removeItem(k));
+    });
+    await s3.click('#join-submit-btn');
+    await expect(s3.locator('#join-error')).toBeVisible();
+    await expect(s3.locator('#takeover-box')).toBeVisible();
+    await expect(teacher.locator('#conflict-alert-box')).toBeVisible({ timeout: 10000 });
+    await expect(teacher.locator('#conflict-alert-list')).toContainText('2A01');
+
+    await s3.click('#confirm-takeover-btn');
+    await expect(s3.locator('#work-area')).toBeVisible({ timeout: 10000 });
+    await expect(s3.locator('#feedback-A1')).toContainText('答對了', { timeout: 10000 });
+    await expect(s2.locator('#auth-error-box')).toBeVisible({ timeout: 10000 });
+
+    // 3. Teacher turns off online takeover policy -> s4 gets blocked without takeover button -> teacher clicks clean reset
+    await teacher.uncheck('#toggle-online-takeover');
+    await expect.poll(async () => {
+      const d = await teacher.evaluate(() => window.CLTMockBackend.dump());
+      const st = JSON.parse(d.classroomStates[0].section_states_json);
+      return st.allowOnlineTakeover;
+    }, { timeout: 10000 }).toBe(false);
+
+    const s4 = await context.newPage();
+    await s4.goto('/activities/math-demo.html?pollMs=800');
+    await s4.fill('#join-code', code);
+    await s4.fill('#class-name', '2A');
+    await s4.selectOption('#student-no', '01');
+    await s4.evaluate(() => {
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith('clt:v1:'))
+        .forEach((k) => localStorage.removeItem(k));
+    });
+    await s4.click('#join-submit-btn');
+    await expect(s4.locator('#join-error')).toBeVisible();
+    await expect(s4.locator('#takeover-box')).toBeHidden();
+    await expect(teacher.locator('#conflict-alert-list')).toContainText('僅限老師放行', { timeout: 10000 });
+
+    // Teacher clicks "清空並放行"
+    await teacher.locator('#conflict-alert-list button[data-reset-pid]').first().click();
+    await expect(teacher.locator('#conflict-alert-box')).toBeHidden({ timeout: 10000 });
+    await expect(teacher.locator('#matrix-body tr')).toHaveCount(0, { timeout: 10000 });
+
+    // Real student joins with clean slate (A1 unanswered)
+    await s4.click('#join-submit-btn');
+    await expect(s4.locator('#work-area')).toBeVisible({ timeout: 10000 });
+    await expect(s4.locator('#feedback-A1')).toBeEmpty();
+
+    await context.close();
+  });
 });

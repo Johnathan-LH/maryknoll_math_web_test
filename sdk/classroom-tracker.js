@@ -94,6 +94,91 @@
       return 'clt:v1:' + cfg.activityId + ':' + joinCode + ':' + identifier;
     }
 
+    function buildLastActiveKey() {
+      return 'clt:lastActive:' + cfg.activityId;
+    }
+
+    function saveLastActivePointer(joinCode, studentIdentifier, key) {
+      if (!storageEnabled() || !key) return;
+      try {
+        global.localStorage.setItem(buildLastActiveKey(), JSON.stringify({
+          key: key,
+          joinCode: String(joinCode || ''),
+          studentIdentifier: String(studentIdentifier || ''),
+          updatedAt: Date.now()
+        }));
+      } catch (e) {
+        // ignore storage quota errors
+      }
+    }
+
+    function clearLastActivePointerIfMatches(targetKey) {
+      if (!storageEnabled()) return;
+      try {
+        var lastKey = buildLastActiveKey();
+        var raw = global.localStorage.getItem(lastKey);
+        if (!raw) return;
+        var parsed = JSON.parse(raw);
+        if (!targetKey || (parsed && parsed.key === targetKey)) {
+          global.localStorage.removeItem(lastKey);
+        }
+      } catch (e) {
+        // ignore
+      }
+    }
+
+    function getSavedResumeCandidate(joinCode) {
+      if (!storageEnabled()) return null;
+      var code = String(joinCode || '').trim();
+      if (!code) return null;
+      try {
+        var raw = global.localStorage.getItem(buildLastActiveKey());
+        if (!raw) return null;
+        var ptr = JSON.parse(raw);
+        if (!ptr || String(ptr.joinCode) !== code || !ptr.key) return null;
+        var rec = loadStoredRecord(ptr.key);
+        if (!rec || !rec.identity || !rec.identity.token) return null;
+        var sid = String(rec.identity.studentIdentifier || ptr.studentIdentifier || '');
+        var m = sid.match(/^([A-Za-z0-9_-]+?)(\d{2})$/);
+        if (!m) return null;
+        return {
+          joinCode: code,
+          studentIdentifier: sid,
+          className: m[1],
+          studentNo: m[2]
+        };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function rebuildProgressFromAnswers(answers) {
+      var list = Array.isArray(answers) ? answers.slice() : [];
+      list.sort(function (a, b) {
+        var tsCmp = String(a.server_timestamp || '').localeCompare(String(b.server_timestamp || ''));
+        if (tsCmp !== 0) return tsCmp;
+        return (Number(a.attempt) || 0) - (Number(b.attempt) || 0);
+      });
+      var nextProg = {};
+      for (var i = 0; i < list.length; i++) {
+        var a = list[i];
+        var qid = a && a.question_id;
+        if (!qid) continue;
+        var prev = nextProg[qid];
+        var ok = Boolean(a.correct);
+        nextProg[qid] = {
+          answer: String(a.answer === undefined || a.answer === null ? '' : a.answer),
+          correct: ok,
+          attemptCount: (prev && prev.attemptCount ? prev.attemptCount : 0) + 1,
+          firstCorrect: prev ? prev.firstCorrect : ok,
+          acceptedCorrect: (prev ? prev.acceptedCorrect : false) || ok,
+          finalCorrect: (prev ? prev.finalCorrect : false) || ok,
+          syncStatus: 'SYNCED'
+        };
+      }
+      return nextProg;
+    }
+
     function loadStoredRecord(key) {
       if (!storageEnabled() || !key) return null;
       try {
@@ -533,7 +618,8 @@
       var num = typeof studentNo === 'number' ? studentNo : parseInt(String(studentNo || ''), 10);
       var pad = num < 10 ? '0' + num : String(num);
       var candidateKey = buildIdentityKey(joinCode, className + pad);
-      var existingRec = loadStoredRecord(candidateKey);
+      var isForceTakeover = Boolean(params && params.forceTakeover);
+      var existingRec = isForceTakeover ? null : loadStoredRecord(candidateKey);
       var existingToken = existingRec && existingRec.identity ? existingRec.identity.token : '';
 
       return callTransport('joinSession', {
@@ -542,12 +628,19 @@
         studentNo: num,
         activityId: cfg.activityId,
         activityVersion: cfg.activityVersion,
-        existingToken: existingToken
+        existingToken: existingToken,
+        forceTakeover: isForceTakeover
       }).then(function (res) {
         if (!res || !res.ok) {
-          var msg = (res && res.error && res.error.message) || '加入課堂失敗';
+          var errObj = (res && res.error) || {};
+          var msg = errObj.message || '加入課堂失敗';
           var err = new Error(msg);
-          err.code = (res && res.error && res.error.code) || 'SERVER_ERROR';
+          err.code = errObj.code || 'SERVER_ERROR';
+          err.canTakeover = Boolean(errObj.canTakeover);
+          err.reason = errObj.reason || '';
+          if (typeof errObj.remainingTakeovers === 'number') {
+            err.remainingTakeovers = errObj.remainingTakeovers;
+          }
           throw err;
         }
         var d = res.data;
@@ -580,8 +673,47 @@
         if (overlays && overlays.ended) overlays.ended.dismissed = false;
 
         persistRecord();
+        saveLastActivePointer(joinCode, d.studentIdentifier, identityKey);
         startPollingLoop();
         notifyListeners();
+
+        if (d.isExistingParticipant && Object.keys(progress).length === 0) {
+          var reqEpoch = sessionEpoch;
+          var applyOwnProgress = function (progRes) {
+            if (reqEpoch !== sessionEpoch || !identity) return d;
+            if (progRes && progRes.ok && progRes.data && Array.isArray(progRes.data.answers) && progRes.data.answers.length > 0) {
+              var rebuilt = rebuildProgressFromAnswers(progRes.data.answers);
+              if (Object.keys(progress).length === 0) {
+                progress = rebuilt;
+                persistRecord();
+                notifyListeners();
+              }
+            }
+            return d;
+          };
+          return callTransport('getOwnProgress', {
+            token: d.token,
+            sessionId: d.sessionId
+          }).then(function (progRes) {
+            if (progRes && !progRes.ok && progRes.error && progRes.error.code === 'RATE_LIMITED') {
+              return new Promise(function (resolve) {
+                setTimeout(function () {
+                  if (reqEpoch !== sessionEpoch || !identity) {
+                    resolve(d);
+                    return;
+                  }
+                  callTransport('getOwnProgress', {
+                    token: d.token,
+                    sessionId: d.sessionId
+                  }).then(applyOwnProgress).catch(function () { return d; }).then(resolve);
+                }, 1200);
+              });
+            }
+            return applyOwnProgress(progRes);
+          }).catch(function () {
+            return d;
+          });
+        }
         return d;
       });
     }
@@ -894,12 +1026,23 @@
       }
     };
 
-    function leave() {
+    function leave(opts) {
+      var prevIdentity = identity;
+      var prevStatus = connStatus;
+      var prevKey = identityKey;
+      var skipServerRelease = Boolean(opts && opts.skipServerRelease);
+
       sessionEpoch += 1;
       stopped = true;
       clearTimers();
       if (activePointerKey && typeof global.sessionStorage !== 'undefined') {
         global.sessionStorage.removeItem(activePointerKey);
+      }
+      if (storageEnabled()) {
+        if (prevKey) {
+          try { global.localStorage.removeItem(prevKey); } catch (e) {}
+        }
+        clearLastActivePointerIfMatches(prevKey);
       }
       identity = null;
       identityKey = null;
@@ -912,7 +1055,18 @@
       freshStateReceived = false;
       lastFreshStateAt = 0;
       connStatus = 'OK';
+      lastErrorMsg = '';
       notifyListeners();
+
+      if (prevIdentity && prevIdentity.token && prevStatus !== 'AUTH_ERROR' && !skipServerRelease) {
+        return callTransport('leaveSession', {
+          token: prevIdentity.token,
+          sessionId: prevIdentity.sessionId
+        }).catch(function () {
+          return null;
+        });
+      }
+      return Promise.resolve(null);
     }
 
     function setSimulatedFault(opts) {
@@ -949,6 +1103,7 @@
       timer: timerApi,
       bindSection: bindSection,
       getIdentity: function () { return identity ? JSON.parse(JSON.stringify(identity)) : null; },
+      getSavedResumeCandidate: getSavedResumeCandidate,
       leave: leave,
       setSimulatedFault: setSimulatedFault
     };

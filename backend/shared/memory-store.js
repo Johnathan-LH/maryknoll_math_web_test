@@ -122,7 +122,7 @@ var CLTMemoryStore = (function () {
         writeDb(db);
       },
       findParticipantByTokenHash: function (tokenHash) {
-        if (!tokenHash || tokenHash === 'RELEASED') return null;
+        if (!tokenHash || tokenHash === 'RELEASED' || tokenHash === 'RESET') return null;
         var db = readDb();
         for (var i = 0; i < db.participants.length; i++) {
           if (db.participants[i].token_hash === tokenHash) {
@@ -135,7 +135,17 @@ var CLTMemoryStore = (function () {
         var db = readDb();
         for (var i = 0; i < db.participants.length; i++) {
           var p = db.participants[i];
-          if (p.session_id === sessionId && p.student_identifier === identifier) {
+          if (p.session_id === sessionId && p.student_identifier === identifier && p.token_hash !== 'RESET') {
+            return copy(p);
+          }
+        }
+        return null;
+      },
+      getParticipantById: function (sessionId, participantId) {
+        var db = readDb();
+        for (var i = 0; i < db.participants.length; i++) {
+          var p = db.participants[i];
+          if (p.session_id === sessionId && p.participant_id === participantId) {
             return copy(p);
           }
         }
@@ -194,11 +204,21 @@ var CLTMemoryStore = (function () {
         db.controlLogs.push(copy(row));
         writeDb(db);
       },
+      listControlLogs: function (sessionId) {
+        var db = readDb();
+        var out = [];
+        for (var i = 0; i < db.controlLogs.length; i++) {
+          if (db.controlLogs[i].session_id === sessionId) {
+            out.push(copy(db.controlLogs[i]));
+          }
+        }
+        return out;
+      },
       listParticipants: function (sessionId) {
         var db = readDb();
         var out = [];
         for (var i = 0; i < db.participants.length; i++) {
-          if (db.participants[i].session_id === sessionId) {
+          if (db.participants[i].session_id === sessionId && db.participants[i].token_hash !== 'RESET') {
             out.push(copy(db.participants[i]));
           }
         }

@@ -130,8 +130,16 @@ export function Course() {
     return (params.get("code") || "").trim();
   });
   const [className, setClassName] = useState("2A");
-  const [studentNo, setStudentNo] = useState("01");
+  const [studentNo, setStudentNo] = useState("");
   const [joinError, setJoinError] = useState("");
+  const [canTakeover, setCanTakeover] = useState(false);
+  const [remainingTakeovers, setRemainingTakeovers] = useState<number | null>(null);
+  const [resumeCandidate, setResumeCandidate] = useState<{
+    joinCode: string;
+    studentIdentifier: string;
+    className: string;
+    studentNo: string;
+  } | null>(null);
   const [joining, setJoining] = useState(false);
   const [finishMsg, setFinishMsg] = useState("");
   const [offlineSim, setOfflineSim] = useState(false);
@@ -190,6 +198,10 @@ export function Course() {
       .then((ev) => {
         setSdkEvent(ev);
         hydrateFromSdk();
+        const urlCode = (new URLSearchParams(window.location.search || "").get("code") || "").trim();
+        if (urlCode && !sdk.getIdentity() && typeof sdk.getSavedResumeCandidate === "function") {
+          setResumeCandidate(sdk.getSavedResumeCandidate(urlCode));
+        }
       });
 
     const onHash = () => {
@@ -270,32 +282,48 @@ export function Course() {
     window.Classroom?.saveDraft(qid, raw);
   }
 
-  function handleJoinSubmit(ev: React.FormEvent) {
-    ev.preventDefault();
+  function submitJoin(codeVal: string, clsVal: string, noVal: string, forceTakeover = false) {
     const sdk = window.Classroom;
     if (!sdk) return;
     setJoinError("");
+    setCanTakeover(false);
+    setRemainingTakeovers(null);
+    if (!noVal) {
+      setJoinError("請先選擇學號（01–40）");
+      return;
+    }
     setJoining(true);
     sdk
       .joinSession({
-        joinCode: joinCode.trim(),
-        className: className.trim(),
-        studentNo,
+        joinCode: codeVal.trim(),
+        className: clsVal.trim(),
+        studentNo: noVal,
+        forceTakeover,
       })
       .then(() => {
         setFinishMsg("");
         setUnlocked(false);
         setGate("closed");
+        setResumeCandidate(null);
         hydrateFromSdk();
         const hashPage = readHashPage();
         setPage(hashPage ?? 0);
       })
-      .catch((err: Error) => {
+      .catch((err: Error & { canTakeover?: boolean; remainingTakeovers?: number }) => {
         setJoinError(err?.message || "加入課堂失敗");
+        if (err?.canTakeover) {
+          setCanTakeover(true);
+          setRemainingTakeovers(typeof err.remainingTakeovers === "number" ? err.remainingTakeovers : null);
+        }
       })
       .finally(() => {
         setJoining(false);
       });
+  }
+
+  function handleJoinSubmit(ev: React.FormEvent) {
+    ev.preventDefault();
+    submitJoin(joinCode, className, studentNo, false);
   }
 
   function acceptPassword() {
@@ -399,6 +427,27 @@ export function Course() {
         <p className="text-sm font-medium tracking-wide text-accent">瑪利諾中學 電子學習組 X 數學科</p>
         <h2 className="mt-1 font-serif text-2xl text-ink">加入課堂 — 圓方程探究</h2>
         <p className="mt-1 text-sm text-muted">請輸入老師提供的 6 位數課堂代碼、班別及學號。</p>
+        {resumeCandidate ? (
+          <div
+            id="resume-banner"
+            className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-300 bg-blue-50 px-4 py-2.5 text-sm text-blue-900"
+          >
+            <span>偵測到你剛才曾在此裝置使用「{resumeCandidate.studentIdentifier}」進入課堂。</span>
+            <button
+              id="resume-btn"
+              type="button"
+              onClick={() => {
+                setJoinCode(resumeCandidate.joinCode);
+                setClassName(resumeCandidate.className);
+                setStudentNo(resumeCandidate.studentNo);
+                submitJoin(resumeCandidate.joinCode, resumeCandidate.className, resumeCandidate.studentNo, false);
+              }}
+              className="rounded-full bg-blue-700 px-3 py-1 text-xs font-medium text-white"
+            >
+              繼續此身份
+            </button>
+          </div>
+        ) : null}
         <form id="join-form" onSubmit={handleJoinSubmit} className="mt-4 grid max-w-md gap-3">
           <label className="flex flex-col gap-1 text-sm font-medium text-ink">
             六位數課堂代碼
@@ -410,7 +459,11 @@ export function Course() {
               placeholder="例如 123456"
               required
               value={joinCode}
-              onChange={(ev) => setJoinCode(ev.target.value)}
+              onChange={(ev) => {
+                setJoinCode(ev.target.value);
+                setJoinError("");
+                setCanTakeover(false);
+              }}
               className="h-11 rounded-lg border border-line bg-paper px-3 font-serif text-base text-ink"
             />
           </label>
@@ -422,7 +475,11 @@ export function Course() {
               maxLength={16}
               required
               value={className}
-              onChange={(ev) => setClassName(ev.target.value)}
+              onChange={(ev) => {
+                setClassName(ev.target.value);
+                setJoinError("");
+                setCanTakeover(false);
+              }}
               className="h-11 rounded-lg border border-line bg-paper px-3 font-serif text-base text-ink"
             />
           </label>
@@ -430,10 +487,18 @@ export function Course() {
             學號（01–40）
             <select
               id="student-no"
+              required
               value={studentNo}
-              onChange={(ev) => setStudentNo(ev.target.value)}
+              onChange={(ev) => {
+                setStudentNo(ev.target.value);
+                setJoinError("");
+                setCanTakeover(false);
+              }}
               className="h-11 rounded-lg border border-line bg-paper px-3 font-serif text-base text-ink"
             >
+              <option value="" disabled>
+                請選擇學號
+              </option>
               {Array.from({ length: 40 }, (_, i) => {
                 const pad = i + 1 < 10 ? `0${i + 1}` : String(i + 1);
                 return (
@@ -446,6 +511,35 @@ export function Course() {
           </label>
           <div id="join-error" hidden={!joinError} className="rounded-xl border border-accent bg-soft px-3 py-2 text-sm text-accent">
             {joinError}
+          </div>
+          <div id="takeover-box" hidden={!canTakeover} className="rounded-xl border border-amber-400 bg-amber-50 px-3 py-2.5 text-sm text-amber-950">
+            <p className="font-semibold">
+              確認要接管「{className.trim().toUpperCase()}
+              {studentNo}」嗎？原裝置將被自動登出。
+              {remainingTakeovers !== null ? `（短時間內尚餘 ${remainingTakeovers} 次自助接管機會）` : ""}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button
+                id="confirm-takeover-btn"
+                type="button"
+                disabled={joining}
+                onClick={() => submitJoin(joinCode, className, studentNo, true)}
+                className="inline-flex h-9 items-center rounded-full bg-amber-600 px-4 text-xs font-medium text-white disabled:opacity-50"
+              >
+                確認這是我的學號，立即接管
+              </button>
+              <button
+                id="cancel-takeover-btn"
+                type="button"
+                onClick={() => {
+                  setJoinError("");
+                  setCanTakeover(false);
+                }}
+                className="inline-flex h-9 items-center rounded-full border border-line bg-card px-4 text-xs font-medium text-ink"
+              >
+                重新選擇學號
+              </button>
+            </div>
           </div>
           <button
             id="join-submit-btn"
@@ -480,11 +574,11 @@ export function Course() {
           hidden={sdkEvent?.connection?.status !== "AUTH_ERROR"}
           className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent bg-soft px-4 py-2.5 text-sm text-accent"
         >
-          <span>身份已失效，請重新加入課堂。</span>
+          <span>此學號已在另一裝置登入或已被老師重設。若你選錯了學號，請返回加入頁面重新選擇。</span>
           <button
             id="rejoin-btn"
             type="button"
-            onClick={() => window.Classroom?.leave()}
+            onClick={() => window.Classroom?.leave({ skipServerRelease: true })}
             className="rounded-full bg-accent px-3 py-1 text-xs font-medium text-on-accent"
           >
             返回加入頁面
@@ -696,7 +790,7 @@ export function Course() {
             }}
             className="inline-flex h-11 items-center rounded-full border border-line bg-paper px-4 text-sm font-medium text-ink"
           >
-            切換學生／離開分頁
+            離開並釋放學號／換學號
           </button>
         </div>
       </div>

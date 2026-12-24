@@ -125,6 +125,13 @@
           <button type="button" id="export-csv-btn" class="btn" disabled>匯出 CSV 成績表</button>
         </div>
 
+        <div class="policy-row">
+          <label class="chk-inline">
+            <input type="checkbox" id="toggle-online-takeover" checked disabled />
+            <span>允許學生在線兩段式確認接管（關閉則在線衝突一律需老師點擊放行）</span>
+          </label>
+        </div>
+
         <div class="ack-box" id="ack-box">
           <div id="ack-summary" style="font-weight:700;">尚未選擇課堂</div>
           <div id="ack-unconfirmed" style="color:var(--muted);margin-top:4px;"></div>
@@ -133,6 +140,15 @@
         </div>
       </section>
     </div>
+
+    <!-- 學號衝突／接管通知 -->
+    <section class="card conflict-alert-box" id="conflict-alert-box" hidden>
+      <div class="conflict-alert-header">
+        <strong>⚠️ 學號衝突／接管通知</strong>
+        <span id="conflict-alert-count" class="badge badge-warn">0</span>
+      </div>
+      <div id="conflict-alert-list" class="conflict-alert-list"></div>
+    </section>
 
     <!-- 區域 C：學生作答矩陣 -->
     <section class="card" id="area-c">

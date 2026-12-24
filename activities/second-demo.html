@@ -48,6 +48,10 @@
 
     <div id="join-card" class="card">
       <h2 style="margin-top:0;font-size:18px;">加入課堂</h2>
+      <div id="resume-banner" class="notice-banner info" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;" hidden>
+        <span id="resume-text"></span>
+        <button type="button" id="resume-btn" class="btn btn-primary">繼續此身份</button>
+      </div>
       <form id="join-form" class="join-grid">
         <div class="field">
           <label for="join-code">六位數課堂代碼</label>
@@ -59,9 +63,16 @@
         </div>
         <div class="field">
           <label for="student-no">學號（01–40）</label>
-          <select id="student-no"></select>
+          <select id="student-no" required></select>
         </div>
         <div id="join-error" class="notice-banner danger" hidden></div>
+        <div id="takeover-box" class="notice-banner warn" hidden>
+          <div id="takeover-msg" style="margin-bottom:8px;font-weight:600;"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="confirm-takeover-btn" class="btn btn-warn">確認這是我的學號，立即接管</button>
+            <button type="button" id="cancel-takeover-btn" class="btn">重新選擇學號</button>
+          </div>
+        </div>
         <button type="submit" class="btn btn-primary" id="join-submit-btn">加入課堂</button>
       </form>
     </div>
@@ -70,7 +81,7 @@
       <div id="announcement-box" class="notice-banner info" hidden></div>
       <div id="rejected-box" class="notice-banner danger" hidden></div>
       <div id="auth-error-box" class="notice-banner danger" hidden>
-        <span>身份已失效，請重新加入課堂。</span>
+        <span>此學號已在另一裝置登入或已被老師重設。若你選錯了學號，請返回加入頁面重新選擇。</span>
         <button type="button" id="rejoin-btn" class="btn btn-danger" style="margin-left:8px;">返回加入頁面</button>
       </div>
 
@@ -82,7 +93,7 @@
           <button type="button" id="finish-btn" class="btn btn-success">完成並提交總結</button>
           <span id="finish-result" style="margin-left:10px;font-weight:600;" hidden></span>
         </div>
-        <button type="button" id="leave-btn" class="btn">切換學生／離開分頁</button>
+        <button type="button" id="leave-btn" class="btn">離開並釋放學號／換學號</button>
       </div>
     </div>
   </div>

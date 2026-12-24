@@ -93,7 +93,7 @@ var CLTStudentCore = (function () {
     }
     if (!participant) {
       participant = store.findParticipantByTokenHash(tokenHash);
-      if (participant && participant.token_hash !== 'RELEASED' && cache) {
+      if (participant && participant.token_hash !== 'RELEASED' && participant.token_hash !== 'RESET' && cache) {
         try {
           // Short un-refreshed TTL (15s) so releaseStudent revokes active sessions promptly
           cache.put(tokKey, JSON.stringify(participant), 15);
@@ -102,7 +102,7 @@ var CLTStudentCore = (function () {
         }
       }
     }
-    if (!participant || participant.token_hash === 'RELEASED') {
+    if (!participant || participant.token_hash === 'RELEASED' || participant.token_hash === 'RESET') {
       throw C.AppError(C.ERROR_CODES.INVALID_TOKEN, '學生身份已失效，請重新加入課堂');
     }
     if (participant.session_id !== sessionId) {
@@ -122,6 +122,68 @@ var CLTStudentCore = (function () {
       }
     }
     cache.put(rlKey, String(nowMs), 5);
+  }
+
+  function countRecentOnlineTakeovers(store, sessionId, participantId, nowMs, C) {
+    if (typeof store.listControlLogs !== 'function') return 0;
+    var logs = store.listControlLogs(sessionId) || [];
+    var timestamps = [];
+    for (var i = 0; i < logs.length; i++) {
+      var log = logs[i];
+      if (!log || log.target_section !== participantId) continue;
+      if (log.action === 'RELEASE_STUDENT' || log.action === 'STUDENT_LEAVE') {
+        timestamps = [];
+      } else if (log.action === 'STUDENT_TAKEOVER') {
+        var ts = log.timestamp ? Date.parse(log.timestamp) : NaN;
+        if (isFinite(ts)) {
+          timestamps.push(ts);
+        }
+      }
+    }
+    var count = 0;
+    for (var j = 0; j < timestamps.length; j++) {
+      if (nowMs - timestamps[j] <= C.TAKEOVER_WINDOW_MS) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  function logOnlineConflict(store, cache, cryptoApi, sessionId, existing, publicState, reason, recentTakeovers, nowMs, C) {
+    if (typeof store.appendControlLog !== 'function') return;
+    var key = 'conflog:' + sessionId + ':' + existing.participant_id;
+    if (cache) {
+      var cached = cache.get(key);
+      if (cached === reason) {
+        return;
+      }
+      cache.put(key, reason, 10);
+    }
+    store.appendControlLog({
+      event_id: 'CL-' + cryptoApi.randomHex(8),
+      session_id: sessionId,
+      action: 'ONLINE_CONFLICT',
+      target_section: existing.participant_id,
+      previous_state: existing.student_identifier,
+      new_state: JSON.stringify({ reason: reason, recentTakeovers: recentTakeovers }),
+      state_version: publicState.stateVersion,
+      timestamp: C.formatHkTime(nowMs)
+    });
+  }
+
+  function readSeenMetaMs(cache, participantId) {
+    if (!cache) return 0;
+    var rawSeen = cache.get('seen:' + participantId);
+    if (!rawSeen) return 0;
+    try {
+      var parsedSeen = JSON.parse(rawSeen);
+      if (parsedSeen && typeof parsedSeen.ms === 'number' && isFinite(parsedSeen.ms)) {
+        return parsedSeen.ms;
+      }
+    } catch (e) {
+      // ignore malformed seen cache entry
+    }
+    return 0;
   }
 
   function joinSession(payload, adapters) {
@@ -198,30 +260,133 @@ var CLTStudentCore = (function () {
       if (!stateRow) {
         throw C.AppError(C.ERROR_CODES.SERVER_ERROR, '找不到課堂控制狀態');
       }
+      var internal = C.parseInternalState(stateRow.section_states_json);
       var publicState = C.toPublicState(session, stateRow, C.DEFAULT_POLL_MS);
+      var nowMs = clock.now();
+      var nowStr = C.formatHkTime(nowMs);
       var existing = store.findParticipant(session.session_id, studentIdentifier);
       if (existing && existing.token_hash !== 'RELEASED') {
         var existingToken = typeof payload.existingToken === 'string' ? payload.existingToken : '';
         if (existingToken && cryptoApi.sha256Hex(existingToken) === existing.token_hash) {
+          var prevSeenMs = readSeenMetaMs(cache, existing.participant_id);
+          if (!cache || nowMs - prevSeenMs >= 20000) {
+            store.updateParticipantSeen(session.session_id, existing.participant_id, nowStr, publicState.stateVersion);
+          }
+          if (cache) {
+            cache.put('seen:' + existing.participant_id, JSON.stringify({ ms: nowMs, ack: publicState.stateVersion }), 30);
+          }
           return {
             token: existingToken,
             participantId: existing.participant_id,
             sessionId: session.session_id,
             studentIdentifier: existing.student_identifier,
-            state: publicState
+            state: publicState,
+            isExistingParticipant: true
           };
         }
-        throw C.AppError(C.ERROR_CODES.STUDENT_ALREADY_JOINED, '此學號已在另一裝置加入，請通知老師處理');
+
+        var cacheSeenMs = readSeenMetaMs(cache, existing.participant_id);
+        var sheetSeenMs = existing.last_seen_at ? Date.parse(existing.last_seen_at) : 0;
+        var lastActiveMs = Math.max(cacheSeenMs || 0, isFinite(sheetSeenMs) ? sheetSeenMs : 0);
+        var isIdle = !lastActiveMs || (nowMs - lastActiveMs) >= C.IDLE_TAKEOVER_MS;
+
+        if (isIdle) {
+          var idleToken = cryptoApi.randomHex(32);
+          var idleTokenHash = cryptoApi.sha256Hex(idleToken);
+          var oldIdleHash = existing.token_hash;
+          store.setParticipantTokenHash(session.session_id, existing.participant_id, idleTokenHash);
+          store.updateParticipantSeen(session.session_id, existing.participant_id, nowStr, publicState.stateVersion);
+          if (cache) {
+            cache.remove('tok:' + oldIdleHash);
+            cache.remove('rl:' + existing.participant_id);
+            cache.put('seen:' + existing.participant_id, JSON.stringify({ ms: nowMs, ack: publicState.stateVersion }), 30);
+          }
+          return {
+            token: idleToken,
+            participantId: existing.participant_id,
+            sessionId: session.session_id,
+            studentIdentifier: existing.student_identifier,
+            state: publicState,
+            takeover: 'IDLE',
+            isExistingParticipant: true
+          };
+        }
+
+        var recentTakeovers = countRecentOnlineTakeovers(store, session.session_id, existing.participant_id, nowMs, C);
+        if (!internal.allowOnlineTakeover) {
+          logOnlineConflict(store, cache, cryptoApi, session.session_id, existing, publicState, 'TEACHER_APPROVAL_ONLY', recentTakeovers, nowMs, C);
+          throw C.AppError(
+            C.ERROR_CODES.STUDENT_ALREADY_JOINED,
+            '此學號已在另一裝置上線中，已通知老師，請等待老師點擊放行後重試',
+            { canTakeover: false, reason: 'TEACHER_APPROVAL_ONLY' }
+          );
+        }
+        if (recentTakeovers >= C.MAX_ONLINE_TAKEOVERS_PER_WINDOW) {
+          logOnlineConflict(store, cache, cryptoApi, session.session_id, existing, publicState, 'TAKEOVER_LOCKED', recentTakeovers, nowMs, C);
+          throw C.AppError(
+            C.ERROR_CODES.STUDENT_ALREADY_JOINED,
+            '此學號已在另一裝置上線中，且短時間內已多次接管，已暫停自助接管並通知老師，請等待老師點擊放行',
+            { canTakeover: false, reason: 'TAKEOVER_LOCKED' }
+          );
+        }
+        if (!payload.forceTakeover) {
+          logOnlineConflict(store, cache, cryptoApi, session.session_id, existing, publicState, 'ONLINE_CONFLICT', recentTakeovers, nowMs, C);
+          throw C.AppError(
+            C.ERROR_CODES.STUDENT_ALREADY_JOINED,
+            '此學號已在另一裝置上線中。若確定這是你的學號，請按「確認接管」登入（原裝置將自動登出），或通知老師點擊放行。',
+            {
+              canTakeover: true,
+              reason: 'ONLINE_CONFLICT',
+              remainingTakeovers: C.MAX_ONLINE_TAKEOVERS_PER_WINDOW - recentTakeovers
+            }
+          );
+        }
+
+        var takeoverToken = cryptoApi.randomHex(32);
+        var takeoverTokenHash = cryptoApi.sha256Hex(takeoverToken);
+        var oldHash = existing.token_hash;
+        store.setParticipantTokenHash(session.session_id, existing.participant_id, takeoverTokenHash);
+        store.updateParticipantSeen(session.session_id, existing.participant_id, nowStr, publicState.stateVersion);
+        if (cache) {
+          cache.remove('tok:' + oldHash);
+          cache.remove('rl:' + existing.participant_id);
+          cache.put('seen:' + existing.participant_id, JSON.stringify({ ms: nowMs, ack: publicState.stateVersion }), 30);
+          cache.remove('conflog:' + session.session_id + ':' + existing.participant_id);
+        }
+        if (typeof store.appendControlLog === 'function') {
+          store.appendControlLog({
+            event_id: 'CL-' + cryptoApi.randomHex(8),
+            session_id: session.session_id,
+            action: 'STUDENT_TAKEOVER',
+            target_section: existing.participant_id,
+            previous_state: existing.student_identifier,
+            new_state: JSON.stringify({ count: recentTakeovers + 1 }),
+            state_version: publicState.stateVersion,
+            timestamp: nowStr
+          });
+        }
+        return {
+          token: takeoverToken,
+          participantId: existing.participant_id,
+          sessionId: session.session_id,
+          studentIdentifier: existing.student_identifier,
+          state: publicState,
+          takeover: 'ONLINE',
+          isExistingParticipant: true
+        };
       }
 
       var token = cryptoApi.randomHex(32);
       var tokenHash = cryptoApi.sha256Hex(token);
-      var nowStr = C.formatHkTime(clock.now());
       var participantId = existing ? existing.participant_id : ('P-' + cryptoApi.randomHex(8));
+      var isExistingParticipant = Boolean(existing && existing.token_hash === 'RELEASED');
 
-      if (existing && existing.token_hash === 'RELEASED') {
+      if (isExistingParticipant) {
         store.setParticipantTokenHash(session.session_id, existing.participant_id, tokenHash);
         store.updateParticipantSeen(session.session_id, existing.participant_id, nowStr, publicState.stateVersion);
+        if (cache) {
+          cache.remove('rl:' + existing.participant_id);
+        }
       } else {
         store.insertParticipant({
           participant_id: participantId,
@@ -233,13 +398,17 @@ var CLTStudentCore = (function () {
           last_acknowledged_state_version: publicState.stateVersion
         });
       }
+      if (cache) {
+        cache.put('seen:' + participantId, JSON.stringify({ ms: nowMs, ack: publicState.stateVersion }), 30);
+      }
 
       return {
         token: token,
         participantId: participantId,
         sessionId: session.session_id,
         studentIdentifier: studentIdentifier,
-        state: publicState
+        state: publicState,
+        isExistingParticipant: isExistingParticipant
       };
     }, 5000);
   }
@@ -492,6 +661,51 @@ var CLTStudentCore = (function () {
     };
   }
 
+  function leaveSession(payload, adapters) {
+    var C = getCommon();
+    var store = adapters.store;
+    var clock = adapters.clock || { now: function () { return Date.now(); } };
+    var cryptoApi = adapters.crypto || C.defaultCrypto();
+    var cache = adapters.cache || null;
+    var lock = adapters.lock || null;
+
+    if (!payload || typeof payload !== 'object') {
+      throw C.AppError(C.ERROR_CODES.INVALID_REQUEST, '請求格式錯誤');
+    }
+    var participant = authenticateParticipant(store, cache, cryptoApi, payload.token, payload.sessionId, C);
+    var tokenHash = cryptoApi.sha256Hex(payload.token);
+
+    return withOptionalLock(lock, function () {
+      var latest = store.findParticipantByTokenHash(tokenHash);
+      if (!latest || latest.participant_id !== participant.participant_id || latest.session_id !== payload.sessionId) {
+        throw C.AppError(C.ERROR_CODES.INVALID_TOKEN, '學生身份已失效，請重新加入課堂');
+      }
+      store.setParticipantTokenHash(payload.sessionId, participant.participant_id, 'RELEASED');
+      if (cache) {
+        cache.remove('tok:' + tokenHash);
+        cache.remove('seen:' + participant.participant_id);
+        cache.remove('conflog:' + payload.sessionId + ':' + participant.participant_id);
+      }
+      if (typeof store.appendControlLog === 'function') {
+        var stateRow = store.getStateRow(payload.sessionId);
+        store.appendControlLog({
+          event_id: 'CL-' + cryptoApi.randomHex(8),
+          session_id: payload.sessionId,
+          action: 'STUDENT_LEAVE',
+          target_section: participant.participant_id,
+          previous_state: participant.student_identifier,
+          new_state: 'RELEASED',
+          state_version: stateRow ? Number(stateRow.state_version) || 1 : 1,
+          timestamp: C.formatHkTime(clock.now())
+        });
+      }
+      return {
+        released: true,
+        participantId: participant.participant_id
+      };
+    }, 5000);
+  }
+
   function handle(action, payload, adapters, meta) {
     var C = getCommon();
     var clock = (adapters && adapters.clock) || { now: function () { return Date.now(); } };
@@ -506,6 +720,9 @@ var CLTStudentCore = (function () {
       if (action === 'joinSession') {
         return C.ok(joinSession(payload, adapters), clock.now());
       }
+      if (action === 'leaveSession') {
+        return C.ok(leaveSession(payload, adapters), clock.now());
+      }
       if (action === 'sync') {
         return C.ok(processSync(payload, adapters), clock.now());
       }
@@ -518,7 +735,7 @@ var CLTStudentCore = (function () {
       return C.fail(C.ERROR_CODES.UNKNOWN_ACTION, '不支援的操作：' + String(action), nowMs);
     } catch (err) {
       if (err && err.isAppError) {
-        return C.fail(err.code, err.message, clock.now());
+        return C.fail(err.code, err.message, clock.now(), err.details);
       }
       var msg = err && err.message ? String(err.message) : '';
       if (/too many|quota|limit exceeded|rate limit/i.test(msg)) {

@@ -426,3 +426,197 @@ test('getStorageStats and archiveEndedSessions guard active sessions and move en
   assert.equal(st2.data.answers, 0);
   assert.equal(st2.data.archivedSessions, 2);
 });
+
+test('leaveSession self-release frees student number immediately and logs STUDENT_LEAVE', () => {
+  const env = makeEnv();
+  const { session } = CLTTeacherCore.handle('createSession', { className: '2A', activityId: 'MATH-POC-001' }, env.adapters).data;
+  const j1 = CLTStudentCore.handle('joinSession', {
+    joinCode: session.join_code, className: '2A', studentNo: 3, activityId: 'MATH-POC-001'
+  }, env.adapters).data;
+
+  // Immediate leaveSession works without hitting 1000ms sync rate limit
+  const leaveRes = CLTStudentCore.handle('leaveSession', {
+    token: j1.token, sessionId: session.session_id
+  }, env.adapters);
+  assert.equal(leaveRes.ok, true);
+  assert.equal(leaveRes.data.released, true);
+
+  // Old token is revoked immediately
+  const oldSync = CLTStudentCore.handle('sync', {
+    token: j1.token, sessionId: session.session_id, ackStateVersion: 1, answers: []
+  }, env.adapters);
+  assert.equal(oldSync.ok, false);
+  assert.equal(oldSync.error.code, 'INVALID_TOKEN');
+
+  // Another device can immediately take 2A03 without forceTakeover
+  const j2 = CLTStudentCore.handle('joinSession', {
+    joinCode: session.join_code, className: '2A', studentNo: 3, activityId: 'MATH-POC-001'
+  }, env.adapters);
+  assert.equal(j2.ok, true);
+  assert.equal(j2.data.isExistingParticipant, true);
+  assert.notEqual(j2.data.token, j1.token);
+
+  const logs = env.store.listControlLogs(session.session_id);
+  assert.ok(logs.some((l) => l.action === 'STUDENT_LEAVE' && l.target_section === j1.participantId));
+});
+
+test('idle timeout (>45s) allows seamless automatic takeover and revokes old token immediately', () => {
+  const env = makeEnv();
+  const { session } = CLTTeacherCore.handle('createSession', { className: '2A', activityId: 'MATH-POC-001' }, env.adapters).data;
+  const j1 = CLTStudentCore.handle('joinSession', {
+    joinCode: session.join_code, className: '2A', studentNo: 4, activityId: 'MATH-POC-001'
+  }, env.adapters).data;
+
+  // Warm tok cache with a sync
+  const s1 = CLTStudentCore.handle('sync', {
+    token: j1.token, sessionId: session.session_id, ackStateVersion: 1, answers: []
+  }, env.adapters);
+  assert.equal(s1.ok, true);
+
+  // Still online at +20s -> rejected with canTakeover: true
+  env.advance(20000);
+  const onlineDup = CLTStudentCore.handle('joinSession', {
+    joinCode: session.join_code, className: '2A', studentNo: 4, activityId: 'MATH-POC-001'
+  }, env.adapters);
+  assert.equal(onlineDup.ok, false);
+  assert.equal(onlineDup.error.code, 'STUDENT_ALREADY_JOINED');
+  assert.equal(onlineDup.error.canTakeover, true);
+  assert.equal(onlineDup.error.reason, 'ONLINE_CONFLICT');
+
+  // After 46s idle -> seamless takeover without forceTakeover
+  env.advance(26000);
+  const idleTakeover = CLTStudentCore.handle('joinSession', {
+    joinCode: session.join_code, className: '2A', studentNo: 4, activityId: 'MATH-POC-001'
+  }, env.adapters);
+  assert.equal(idleTakeover.ok, true);
+  assert.equal(idleTakeover.data.takeover, 'IDLE');
+  assert.equal(idleTakeover.data.participantId, j1.participantId);
+  assert.notEqual(idleTakeover.data.token, j1.token);
+
+  // Old token is revoked immediately even if it was cached
+  const oldSync = CLTStudentCore.handle('sync', {
+    token: j1.token, sessionId: session.session_id, ackStateVersion: 1, answers: []
+  }, env.adapters);
+  assert.equal(oldSync.ok, false);
+  assert.equal(oldSync.error.code, 'INVALID_TOKEN');
+});
+
+test('two-step online confirmed takeover, anti-abuse lock, teacher join policy, and clean resetProgress', () => {
+  const env = makeEnv();
+  const { session } = CLTTeacherCore.handle('createSession', { className: '2A', activityId: 'MATH-POC-001' }, env.adapters).data;
+
+  // Device 1 joins and submits an answer
+  const d1 = CLTStudentCore.handle('joinSession', {
+    joinCode: session.join_code, className: '2A', studentNo: 5, activityId: 'MATH-POC-001'
+  }, env.adapters).data;
+  CLTStudentCore.handle('sync', {
+    token: d1.token, sessionId: session.session_id, ackStateVersion: 1,
+    answers: [makeAns({ eventId: 'ev_takeover_a1', questionId: 'A1', answer: '8' })]
+  }, env.adapters);
+
+  // Step 1: Device 2 attempts join -> conflict with canTakeover: true and dashboard alert
+  env.advance(2000);
+  const c1 = CLTStudentCore.handle('joinSession', {
+    joinCode: session.join_code, className: '2A', studentNo: 5, activityId: 'MATH-POC-001'
+  }, env.adapters);
+  assert.equal(c1.ok, false);
+  assert.equal(c1.error.code, 'STUDENT_ALREADY_JOINED');
+  assert.equal(c1.error.canTakeover, true);
+  assert.equal(c1.error.remainingTakeovers, 2);
+
+  const dash1 = CLTTeacherCore.handle('getDashboard', { sessionId: session.session_id, answersCursor: 0 }, env.adapters);
+  assert.equal(dash1.data.conflicts.length, 1);
+  assert.equal(dash1.data.conflicts[0].studentIdentifier, '2A05');
+  assert.equal(dash1.data.conflicts[0].status, 'WAITING_RELEASE');
+
+  // Step 2: Device 2 confirms takeover (1st takeover in window)
+  const t1 = CLTStudentCore.handle('joinSession', {
+    joinCode: session.join_code, className: '2A', studentNo: 5, activityId: 'MATH-POC-001', forceTakeover: true
+  }, env.adapters);
+  assert.equal(t1.ok, true);
+  assert.equal(t1.data.takeover, 'ONLINE');
+  assert.equal(t1.data.participantId, d1.participantId);
+
+  // Device 1 is revoked immediately
+  const d1Sync = CLTStudentCore.handle('sync', {
+    token: d1.token, sessionId: session.session_id, ackStateVersion: 1, answers: []
+  }, env.adapters);
+  assert.equal(d1Sync.ok, false);
+  assert.equal(d1Sync.error.code, 'INVALID_TOKEN');
+
+  // 2nd takeover in window succeeds
+  env.advance(2000);
+  const t2 = CLTStudentCore.handle('joinSession', {
+    joinCode: session.join_code, className: '2A', studentNo: 5, activityId: 'MATH-POC-001', forceTakeover: true
+  }, env.adapters);
+  assert.equal(t2.ok, true);
+  assert.equal(t2.data.takeover, 'ONLINE');
+
+  // 3rd attempt in 2-minute window is locked until teacher releases
+  env.advance(2000);
+  const locked = CLTStudentCore.handle('joinSession', {
+    joinCode: session.join_code, className: '2A', studentNo: 5, activityId: 'MATH-POC-001', forceTakeover: true
+  }, env.adapters);
+  assert.equal(locked.ok, false);
+  assert.equal(locked.error.code, 'STUDENT_ALREADY_JOINED');
+  assert.equal(locked.error.canTakeover, false);
+  assert.equal(locked.error.reason, 'TAKEOVER_LOCKED');
+
+  const dashLocked = CLTTeacherCore.handle('getDashboard', { sessionId: session.session_id, answersCursor: 0 }, env.adapters);
+  assert.equal(dashLocked.data.conflicts[0].status, 'WAITING_RELEASE');
+  assert.equal(dashLocked.data.conflicts[0].reason, 'TAKEOVER_LOCKED');
+
+  // Teacher releases (preserving progress) -> clears conflict & allows clean join
+  const relKeep = CLTTeacherCore.handle('releaseStudent', {
+    sessionId: session.session_id, participantId: d1.participantId, resetProgress: false
+  }, env.adapters);
+  assert.equal(relKeep.ok, true);
+  assert.equal(relKeep.data.resetProgress, false);
+
+  const dashCleared = CLTTeacherCore.handle('getDashboard', { sessionId: session.session_id, answersCursor: 0 }, env.adapters);
+  assert.equal(dashCleared.data.conflicts.length, 0);
+
+  const afterRel = CLTStudentCore.handle('joinSession', {
+    joinCode: session.join_code, className: '2A', studentNo: 5, activityId: 'MATH-POC-001'
+  }, env.adapters);
+  assert.equal(afterRel.ok, true);
+  assert.equal(afterRel.data.participantId, d1.participantId);
+
+  // Teacher sets join policy to teacher-approval-only
+  const pol = CLTTeacherCore.handle('setJoinPolicy', {
+    sessionId: session.session_id, allowOnlineTakeover: false
+  }, env.adapters);
+  assert.equal(pol.ok, true);
+  assert.equal(pol.data.state.allowOnlineTakeover, false);
+
+  const blockedByPolicy = CLTStudentCore.handle('joinSession', {
+    joinCode: session.join_code, className: '2A', studentNo: 5, activityId: 'MATH-POC-001', forceTakeover: true
+  }, env.adapters);
+  assert.equal(blockedByPolicy.ok, false);
+  assert.equal(blockedByPolicy.error.canTakeover, false);
+  assert.equal(blockedByPolicy.error.reason, 'TEACHER_APPROVAL_ONLY');
+
+  // Teacher performs clean reset (resetProgress: true) -> hides misjoined participant & lets real student start fresh
+  const relReset = CLTTeacherCore.handle('releaseStudent', {
+    sessionId: session.session_id, participantId: d1.participantId, resetProgress: true
+  }, env.adapters);
+  assert.equal(relReset.ok, true);
+  assert.equal(relReset.data.resetProgress, true);
+
+  const dashAfterReset = CLTTeacherCore.handle('getDashboard', { sessionId: session.session_id, answersCursor: 0 }, env.adapters);
+  assert.equal(dashAfterReset.data.participants.length, 0);
+  assert.equal(dashAfterReset.data.conflicts.length, 0);
+
+  const realStudent = CLTStudentCore.handle('joinSession', {
+    joinCode: session.join_code, className: '2A', studentNo: 5, activityId: 'MATH-POC-001'
+  }, env.adapters);
+  assert.equal(realStudent.ok, true);
+  assert.notEqual(realStudent.data.participantId, d1.participantId);
+  assert.equal(realStudent.data.isExistingParticipant, false);
+
+  const ownProg = CLTStudentCore.handle('getOwnProgress', {
+    token: realStudent.data.token, sessionId: session.session_id
+  }, env.adapters);
+  assert.equal(ownProg.ok, true);
+  assert.equal(ownProg.data.answers.length, 0);
+});

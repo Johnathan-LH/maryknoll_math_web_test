@@ -68,6 +68,7 @@ export interface ClassroomSdk {
     joinCode: string;
     className: string;
     studentNo: number | string;
+    forceTakeover?: boolean;
   }) => Promise<unknown>;
   recordAnswer: (rec: {
     sectionId: SectionId;
@@ -93,7 +94,13 @@ export interface ClassroomSdk {
   };
   bindSection: (sectionId: SectionId, el: HTMLElement) => void;
   getIdentity: () => ClassroomIdentity | null;
-  leave: () => void;
+  getSavedResumeCandidate?: (joinCode: string) => {
+    joinCode: string;
+    studentIdentifier: string;
+    className: string;
+    studentNo: string;
+  } | null;
+  leave: (opts?: { skipServerRelease?: boolean }) => Promise<unknown> | void;
   setSimulatedFault: (opts: { offline?: boolean; serverError?: boolean }) => void;
 }
 

@@ -386,7 +386,7 @@ var CLTSheetsStore = (function () {
       },
 
       findParticipantByTokenHash: function (tokenHash) {
-        if (!tokenHash || tokenHash === 'RELEASED') return null;
+        if (!tokenHash || tokenHash === 'RELEASED' || tokenHash === 'RESET') return null;
         var sheet = getSheet(SHEETS.PARTICIPANTS);
         var r = findRowIndexByCol(sheet, 4, tokenHash, null);
         if (r < 2) return null;
@@ -399,13 +399,22 @@ var CLTSheetsStore = (function () {
         if (lastRow < 2) return null;
         var vals = sheet.getRange(2, 1, lastRow - 1, HEADERS.Participants.length).getValues();
         for (var i = 0; i < vals.length; i++) {
-          if (String(vals[i][1]) === sessionId && String(vals[i][2]) === identifier) {
+          if (String(vals[i][1]) === sessionId && String(vals[i][2]) === identifier && String(vals[i][3]) !== 'RESET') {
             var obj = normalizeParticipantRow(vals[i]);
             if (cache) cache.put(rowKey('part', obj.participant_id), String(i + 2), 21600);
             return obj;
           }
         }
         return null;
+      },
+
+      getParticipantById: function (sessionId, participantId) {
+        var sheet = getSheet(SHEETS.PARTICIPANTS);
+        var found = readRowByCachedIndex(sheet, 1, participantId, HEADERS.Participants.length, rowKey('part', participantId));
+        if (!found) return null;
+        var obj = normalizeParticipantRow(found.values);
+        if (obj.session_id !== sessionId) return null;
+        return obj;
       },
 
       insertParticipant: function (row) {
@@ -462,6 +471,29 @@ var CLTSheetsStore = (function () {
         sheet.appendRow(objToRow(HEADERS.ControlLogs, row));
       },
 
+      listControlLogs: function (sessionId) {
+        var sheet = getSheet(SHEETS.CONTROL_LOGS);
+        var lastRow = sheet.getLastRow();
+        if (lastRow < 2) return [];
+        var vals = sheet.getRange(2, 1, lastRow - 1, HEADERS.ControlLogs.length).getValues();
+        var out = [];
+        for (var i = 0; i < vals.length; i++) {
+          if (String(vals[i][1]) === sessionId) {
+            var obj = rowToObj(HEADERS.ControlLogs, vals[i]);
+            obj.event_id = String(obj.event_id);
+            obj.session_id = String(obj.session_id);
+            obj.action = String(obj.action);
+            obj.target_section = String(obj.target_section);
+            obj.previous_state = String(obj.previous_state);
+            obj.new_state = String(obj.new_state);
+            obj.state_version = Number(obj.state_version) || 0;
+            obj.timestamp = String(obj.timestamp);
+            out.push(obj);
+          }
+        }
+        return out;
+      },
+
       listParticipants: function (sessionId) {
         var sheet = getSheet(SHEETS.PARTICIPANTS);
         var lastRow = sheet.getLastRow();
@@ -469,7 +501,7 @@ var CLTSheetsStore = (function () {
         var vals = sheet.getRange(2, 1, lastRow - 1, HEADERS.Participants.length).getValues();
         var out = [];
         for (var i = 0; i < vals.length; i++) {
-          if (String(vals[i][1]) === sessionId) {
+          if (String(vals[i][1]) === sessionId && String(vals[i][3]) !== 'RESET') {
             out.push(normalizeParticipantRow(vals[i]));
           }
         }

@@ -87,7 +87,8 @@ var CLTTeacherCore = (function () {
         sections: sectionsObj,
         changed: changedObj,
         pause: { v: 0, t: 0 },
-        end: { v: 0, t: 0 }
+        end: { v: 0, t: 0 },
+        allowOnlineTakeover: p.allowOnlineTakeover !== false
       };
 
       var sessionRow = {
@@ -137,6 +138,78 @@ var CLTTeacherCore = (function () {
     };
   }
 
+  function computeActiveConflicts(participants, controlLogs) {
+    var byPid = Object.create(null);
+    for (var i = 0; i < participants.length; i++) {
+      var p = participants[i];
+      if (!p || p.is_released) continue;
+      byPid[p.participant_id] = p;
+    }
+    var map = Object.create(null);
+    var logs = Array.isArray(controlLogs) ? controlLogs : [];
+    for (var j = 0; j < logs.length; j++) {
+      var log = logs[j];
+      if (!log) continue;
+      var pid = log.target_section;
+      if (!pid || !byPid[pid]) continue;
+
+      if (log.action === 'RELEASE_STUDENT' || log.action === 'STUDENT_LEAVE') {
+        delete map[pid];
+        continue;
+      }
+
+      if (log.action === 'ONLINE_CONFLICT') {
+        var meta = {};
+        try { meta = JSON.parse(log.new_state || '{}') || {}; } catch (e1) { meta = {}; }
+        var entryC = map[pid] || {
+          participantId: pid,
+          studentIdentifier: byPid[pid].student_identifier,
+          status: 'WAITING_RELEASE',
+          reason: 'ONLINE_CONFLICT',
+          conflictCount: 0,
+          takeoverCount: 0,
+          lastEventAt: '',
+          isReleased: false
+        };
+        entryC.status = 'WAITING_RELEASE';
+        entryC.reason = meta.reason || 'ONLINE_CONFLICT';
+        entryC.conflictCount += 1;
+        entryC.lastEventAt = log.timestamp || entryC.lastEventAt;
+        map[pid] = entryC;
+      } else if (log.action === 'STUDENT_TAKEOVER') {
+        var metaT = {};
+        try { metaT = JSON.parse(log.new_state || '{}') || {}; } catch (e2) { metaT = {}; }
+        var entryT = map[pid] || {
+          participantId: pid,
+          studentIdentifier: byPid[pid].student_identifier,
+          status: 'TAKEN_OVER',
+          reason: 'STUDENT_TAKEOVER',
+          conflictCount: 0,
+          takeoverCount: 0,
+          lastEventAt: '',
+          isReleased: false
+        };
+        entryT.status = 'TAKEN_OVER';
+        entryT.reason = 'STUDENT_TAKEOVER';
+        entryT.takeoverCount = Math.max(entryT.takeoverCount + 1, Number(metaT.count) || 0);
+        entryT.lastEventAt = log.timestamp || entryT.lastEventAt;
+        map[pid] = entryT;
+      }
+    }
+    var keys = Object.keys(map);
+    var out = [];
+    for (var k = 0; k < keys.length; k++) {
+      out.push(map[keys[k]]);
+    }
+    out.sort(function (a, b) {
+      if (a.status !== b.status) {
+        return a.status === 'WAITING_RELEASE' ? -1 : 1;
+      }
+      return String(b.lastEventAt || '').localeCompare(String(a.lastEventAt || ''));
+    });
+    return out;
+  }
+
   function getDashboard(payload, adapters) {
     var C = getCommon();
     var store = adapters.store;
@@ -154,17 +227,21 @@ var CLTTeacherCore = (function () {
     var participantsRaw = store.listParticipants(payload.sessionId);
     var participants = [];
     for (var i = 0; i < participantsRaw.length; i++) {
-      participants.push(sanitizeParticipant(participantsRaw[i]));
+      if (participantsRaw[i].token_hash !== 'RESET') {
+        participants.push(sanitizeParticipant(participantsRaw[i]));
+      }
     }
     var cursor = typeof payload.answersCursor === 'number' && payload.answersCursor >= 0 ? payload.answersCursor : 0;
     var ansPage = store.listAnswers(payload.sessionId, cursor);
+    var controlLogs = typeof store.listControlLogs === 'function' ? store.listControlLogs(payload.sessionId) : [];
 
     return {
       session: session,
       state: C.toPublicState(session, stateRow, C.DEFAULT_POLL_MS),
       participants: participants,
       answers: ansPage.rows,
-      cursor: ansPage.cursor
+      cursor: ansPage.cursor,
+      conflicts: computeActiveConflicts(participants, controlLogs)
     };
   }
 
@@ -413,23 +490,91 @@ var CLTTeacherCore = (function () {
     }, 5000);
   }
 
-  function releaseStudent(payload, adapters) {
+  function setJoinPolicy(payload, adapters) {
     var C = getCommon();
     var store = adapters.store;
     var clock = adapters.clock || { now: function () { return Date.now(); } };
     var cryptoApi = adapters.crypto || C.defaultCrypto();
     var lock = adapters.lock || null;
 
-    if (!payload || !C.validateId(payload.sessionId) || !C.validateId(payload.participantId)) {
-      throw C.AppError(C.ERROR_CODES.INVALID_REQUEST, '請提供有效的課堂編號與學生識別碼');
+    if (!payload || !C.validateId(payload.sessionId) || typeof payload.allowOnlineTakeover !== 'boolean') {
+      throw C.AppError(C.ERROR_CODES.INVALID_REQUEST, '請提供有效的課堂編號與接管政策設定');
     }
 
     return withOptionalLock(lock, function () {
       var session = store.getSession(payload.sessionId);
       if (!session) throw C.AppError(C.ERROR_CODES.SESSION_NOT_FOUND, '找不到指定課堂');
-      var ok = store.setParticipantTokenHash(payload.sessionId, payload.participantId, 'RELEASED');
+      if (session.status === 'ENDED') throw C.AppError(C.ERROR_CODES.SESSION_ENDED, '課堂已結束');
+      var stateRow = store.getStateRow(payload.sessionId);
+      var internal = C.parseInternalState(stateRow.section_states_json);
+      var prevPublic = C.toPublicState(session, stateRow, C.DEFAULT_POLL_MS);
+
+      if (Boolean(internal.allowOnlineTakeover) === payload.allowOnlineTakeover) {
+        return { state: prevPublic };
+      }
+
+      internal.allowOnlineTakeover = payload.allowOnlineTakeover;
+      var nowMs = clock.now();
+      var nowIso = C.formatHkTime(nowMs);
+      var nextVersion = (Number(stateRow.state_version) || 1) + 1;
+
+      var newStateRow = {
+        session_id: payload.sessionId,
+        global_paused: Boolean(stateRow.global_paused),
+        section_states_json: JSON.stringify(internal),
+        announcement: stateRow.announcement || '',
+        state_version: nextVersion,
+        updated_at: nowIso
+      };
+      store.putStateRow(newStateRow);
+      var newPublic = C.toPublicState(session, newStateRow, C.DEFAULT_POLL_MS);
+
+      store.appendControlLog({
+        event_id: 'CL-' + cryptoApi.randomHex(8),
+        session_id: payload.sessionId,
+        action: 'SET_JOIN_POLICY',
+        target_section: 'JOIN_POLICY',
+        previous_state: JSON.stringify({ allowOnlineTakeover: prevPublic.allowOnlineTakeover }),
+        new_state: JSON.stringify({ allowOnlineTakeover: newPublic.allowOnlineTakeover }),
+        state_version: nextVersion,
+        timestamp: nowIso
+      });
+
+      return { state: newPublic };
+    }, 5000);
+  }
+
+  function releaseStudent(payload, adapters) {
+    var C = getCommon();
+    var store = adapters.store;
+    var clock = adapters.clock || { now: function () { return Date.now(); } };
+    var cryptoApi = adapters.crypto || C.defaultCrypto();
+    var cache = adapters.cache || null;
+    var lock = adapters.lock || null;
+
+    if (!payload || !C.validateId(payload.sessionId) || !C.validateId(payload.participantId)) {
+      throw C.AppError(C.ERROR_CODES.INVALID_REQUEST, '請提供有效的課堂編號與學生識別碼');
+    }
+    var resetProgress = Boolean(payload.resetProgress);
+    var newHash = resetProgress ? 'RESET' : 'RELEASED';
+
+    return withOptionalLock(lock, function () {
+      var session = store.getSession(payload.sessionId);
+      if (!session) throw C.AppError(C.ERROR_CODES.SESSION_NOT_FOUND, '找不到指定課堂');
+      var prevParticipant = typeof store.getParticipantById === 'function'
+        ? store.getParticipantById(payload.sessionId, payload.participantId)
+        : null;
+      var oldHash = prevParticipant ? prevParticipant.token_hash : '';
+      var ok = store.setParticipantTokenHash(payload.sessionId, payload.participantId, newHash);
       if (!ok) {
         throw C.AppError(C.ERROR_CODES.INVALID_STUDENT, '找不到該學生紀錄');
+      }
+      if (cache) {
+        if (oldHash && oldHash !== 'RELEASED' && oldHash !== 'RESET') {
+          cache.remove('tok:' + oldHash);
+        }
+        cache.remove('seen:' + payload.participantId);
+        cache.remove('conflog:' + payload.sessionId + ':' + payload.participantId);
       }
       var stateRow = store.getStateRow(payload.sessionId);
       store.appendControlLog({
@@ -437,12 +582,12 @@ var CLTTeacherCore = (function () {
         session_id: payload.sessionId,
         action: 'RELEASE_STUDENT',
         target_section: payload.participantId,
-        previous_state: '',
-        new_state: 'RELEASED',
+        previous_state: prevParticipant ? prevParticipant.student_identifier : '',
+        new_state: newHash,
         state_version: stateRow ? Number(stateRow.state_version) || 1 : 1,
         timestamp: C.formatHkTime(clock.now())
       });
-      return { released: true, participantId: payload.participantId };
+      return { released: true, participantId: payload.participantId, resetProgress: resetProgress };
     }, 5000);
   }
 
@@ -458,7 +603,9 @@ var CLTTeacherCore = (function () {
     var participantsRaw = store.listParticipants(payload.sessionId);
     var participants = [];
     for (var i = 0; i < participantsRaw.length; i++) {
-      participants.push(sanitizeParticipant(participantsRaw[i]));
+      if (participantsRaw[i].token_hash !== 'RESET') {
+        participants.push(sanitizeParticipant(participantsRaw[i]));
+      }
     }
     var answers = store.listAnswers(payload.sessionId, 0).rows;
     return {
@@ -548,6 +695,9 @@ var CLTTeacherCore = (function () {
       }
       if (action === 'endSession') {
         return C.ok(endSession(payload, adapters), clock.now());
+      }
+      if (action === 'setJoinPolicy') {
+        return C.ok(setJoinPolicy(payload, adapters), clock.now());
       }
       if (action === 'releaseStudent') {
         return C.ok(releaseStudent(payload, adapters), clock.now());

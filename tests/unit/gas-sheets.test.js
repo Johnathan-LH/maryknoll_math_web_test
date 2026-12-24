@@ -271,3 +271,79 @@ test('GAS getStorageStats and archiveEndedSessions move ended sessions to separa
   assert.equal(d2.ok, true);
   assert.equal(d2.data.answers.length, 0);
 });
+
+test('GAS student leaveSession, online conflict alerts, join policy, and clean resetProgress work via SheetsStore', () => {
+  const fakes = createGasFakes({ teacherEmail: 'teacher@school.edu.hk', activeEmail: 'teacher@school.edu.hk' });
+  fakes.props.SPREADSHEET_ID = 'conflict-ss';
+  fakes.props.TEACHER_EMAIL = 'teacher@school.edu.hk';
+
+  const teacherCtx = loadGasBundle(path.join(ROOT, 'backend/dist/teacher-app'), fakes);
+  const studentCtx = loadGasBundle(path.join(ROOT, 'backend/dist/student-app'), fakes);
+  teacherCtx.setupSheets();
+
+  const session = JSON.parse(teacherCtx.teacherApi('createSession', JSON.stringify({ className: '2A', activityId: 'MATH-POC-001' }))).data.session;
+
+  // Student joins and self-releases
+  const j1 = JSON.parse(studentCtx.studentApi('joinSession', JSON.stringify({
+    joinCode: session.join_code, className: '2A', studentNo: 7, activityId: 'MATH-POC-001'
+  }))).data;
+  const lv = JSON.parse(studentCtx.studentApi('leaveSession', JSON.stringify({
+    token: j1.token, sessionId: session.session_id
+  })));
+  assert.equal(lv.ok, true);
+
+  // New device joins cleanly
+  const j2 = JSON.parse(studentCtx.studentApi('joinSession', JSON.stringify({
+    joinCode: session.join_code, className: '2A', studentNo: 7, activityId: 'MATH-POC-001'
+  })));
+  assert.equal(j2.ok, true);
+  assert.equal(j2.data.participantId, j1.participantId);
+
+  // Online conflict surfaces in teacher getDashboard().data.conflicts
+  const dup = JSON.parse(studentCtx.studentApi('joinSession', JSON.stringify({
+    joinCode: session.join_code, className: '2A', studentNo: 7, activityId: 'MATH-POC-001'
+  })));
+  assert.equal(dup.ok, false);
+  assert.equal(dup.error.canTakeover, true);
+
+  const dash = JSON.parse(teacherCtx.teacherApi('getDashboard', JSON.stringify({
+    sessionId: session.session_id, answersCursor: 0
+  })));
+  assert.equal(dash.ok, true);
+  assert.equal(dash.data.conflicts.length, 1);
+  assert.equal(dash.data.conflicts[0].studentIdentifier, '2A07');
+  assert.equal(dash.data.conflicts[0].status, 'WAITING_RELEASE');
+
+  // Teacher switches to teacher-approval-only policy and verifies enforcement
+  const pol = JSON.parse(teacherCtx.teacherApi('setJoinPolicy', JSON.stringify({
+    sessionId: session.session_id, allowOnlineTakeover: false
+  })));
+  assert.equal(pol.ok, true);
+  assert.equal(pol.data.state.allowOnlineTakeover, false);
+
+  const blocked = JSON.parse(studentCtx.studentApi('joinSession', JSON.stringify({
+    joinCode: session.join_code, className: '2A', studentNo: 7, activityId: 'MATH-POC-001', forceTakeover: true
+  })));
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.error.canTakeover, false);
+  assert.equal(blocked.error.reason, 'TEACHER_APPROVAL_ONLY');
+
+  // Teacher clean-resets misjoined student
+  const rst = JSON.parse(teacherCtx.teacherApi('releaseStudent', JSON.stringify({
+    sessionId: session.session_id, participantId: j2.data.participantId, resetProgress: true
+  })));
+  assert.equal(rst.ok, true);
+  assert.equal(rst.data.resetProgress, true);
+
+  const dashAfter = JSON.parse(teacherCtx.teacherApi('getDashboard', JSON.stringify({
+    sessionId: session.session_id, answersCursor: 0
+  })));
+  assert.equal(dashAfter.data.participants.length, 0);
+  assert.equal(dashAfter.data.conflicts.length, 0);
+
+  const j3 = JSON.parse(studentCtx.studentApi('joinSession', JSON.stringify({
+    joinCode: session.join_code, className: '2A', studentNo: 7, activityId: 'MATH-POC-001'
+  })));
+  assert.equal(j3.ok, true);
+  assert.notEqual(j3.data.participantId, j2.data.participantId);
+});

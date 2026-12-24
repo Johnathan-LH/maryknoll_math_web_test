@@ -259,6 +259,10 @@ select {
 
     <div id="join-card" class="card">
       <h2 style="margin-top:0;font-size:18px;">加入課堂</h2>
+      <div id="resume-banner" class="notice-banner info" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;" hidden>
+        <span id="resume-text"></span>
+        <button type="button" id="resume-btn" class="btn btn-primary">繼續此身份</button>
+      </div>
       <form id="join-form" class="join-grid">
         <div class="field">
           <label for="join-code">六位數課堂代碼</label>
@@ -270,9 +274,16 @@ select {
         </div>
         <div class="field">
           <label for="student-no">學號（01–40）</label>
-          <select id="student-no"></select>
+          <select id="student-no" required></select>
         </div>
         <div id="join-error" class="notice-banner danger" hidden></div>
+        <div id="takeover-box" class="notice-banner warn" hidden>
+          <div id="takeover-msg" style="margin-bottom:8px;font-weight:600;"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="confirm-takeover-btn" class="btn btn-warn">確認這是我的學號，立即接管</button>
+            <button type="button" id="cancel-takeover-btn" class="btn">重新選擇學號</button>
+          </div>
+        </div>
         <button type="submit" class="btn btn-primary" id="join-submit-btn">加入課堂</button>
       </form>
     </div>
@@ -281,7 +292,7 @@ select {
       <div id="announcement-box" class="notice-banner info" hidden></div>
       <div id="rejected-box" class="notice-banner danger" hidden></div>
       <div id="auth-error-box" class="notice-banner danger" hidden>
-        <span>身份已失效，請重新加入課堂。</span>
+        <span>此學號已在另一裝置登入或已被老師重設。若你選錯了學號，請返回加入頁面重新選擇。</span>
         <button type="button" id="rejoin-btn" class="btn btn-danger" style="margin-left:8px;">返回加入頁面</button>
       </div>
 
@@ -293,7 +304,7 @@ select {
           <button type="button" id="finish-btn" class="btn btn-success">完成並提交總結</button>
           <span id="finish-result" style="margin-left:10px;font-weight:600;" hidden></span>
         </div>
-        <button type="button" id="leave-btn" class="btn">切換學生／離開分頁</button>
+        <button type="button" id="leave-btn" class="btn">離開並釋放學號／換學號</button>
       </div>
     </div>
   </div>
@@ -397,6 +408,91 @@ window.CLT_CONFIG = {"mode":"gas","studentEndpoint":"","studentSiteBase":""};
 
     function buildIdentityKey(joinCode, identifier) {
       return 'clt:v1:' + cfg.activityId + ':' + joinCode + ':' + identifier;
+    }
+
+    function buildLastActiveKey() {
+      return 'clt:lastActive:' + cfg.activityId;
+    }
+
+    function saveLastActivePointer(joinCode, studentIdentifier, key) {
+      if (!storageEnabled() || !key) return;
+      try {
+        global.localStorage.setItem(buildLastActiveKey(), JSON.stringify({
+          key: key,
+          joinCode: String(joinCode || ''),
+          studentIdentifier: String(studentIdentifier || ''),
+          updatedAt: Date.now()
+        }));
+      } catch (e) {
+        // ignore storage quota errors
+      }
+    }
+
+    function clearLastActivePointerIfMatches(targetKey) {
+      if (!storageEnabled()) return;
+      try {
+        var lastKey = buildLastActiveKey();
+        var raw = global.localStorage.getItem(lastKey);
+        if (!raw) return;
+        var parsed = JSON.parse(raw);
+        if (!targetKey || (parsed && parsed.key === targetKey)) {
+          global.localStorage.removeItem(lastKey);
+        }
+      } catch (e) {
+        // ignore
+      }
+    }
+
+    function getSavedResumeCandidate(joinCode) {
+      if (!storageEnabled()) return null;
+      var code = String(joinCode || '').trim();
+      if (!code) return null;
+      try {
+        var raw = global.localStorage.getItem(buildLastActiveKey());
+        if (!raw) return null;
+        var ptr = JSON.parse(raw);
+        if (!ptr || String(ptr.joinCode) !== code || !ptr.key) return null;
+        var rec = loadStoredRecord(ptr.key);
+        if (!rec || !rec.identity || !rec.identity.token) return null;
+        var sid = String(rec.identity.studentIdentifier || ptr.studentIdentifier || '');
+        var m = sid.match(/^([A-Za-z0-9_-]+?)(\d{2})$/);
+        if (!m) return null;
+        return {
+          joinCode: code,
+          studentIdentifier: sid,
+          className: m[1],
+          studentNo: m[2]
+        };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function rebuildProgressFromAnswers(answers) {
+      var list = Array.isArray(answers) ? answers.slice() : [];
+      list.sort(function (a, b) {
+        var tsCmp = String(a.server_timestamp || '').localeCompare(String(b.server_timestamp || ''));
+        if (tsCmp !== 0) return tsCmp;
+        return (Number(a.attempt) || 0) - (Number(b.attempt) || 0);
+      });
+      var nextProg = {};
+      for (var i = 0; i < list.length; i++) {
+        var a = list[i];
+        var qid = a && a.question_id;
+        if (!qid) continue;
+        var prev = nextProg[qid];
+        var ok = Boolean(a.correct);
+        nextProg[qid] = {
+          answer: String(a.answer === undefined || a.answer === null ? '' : a.answer),
+          correct: ok,
+          attemptCount: (prev && prev.attemptCount ? prev.attemptCount : 0) + 1,
+          firstCorrect: prev ? prev.firstCorrect : ok,
+          acceptedCorrect: (prev ? prev.acceptedCorrect : false) || ok,
+          finalCorrect: (prev ? prev.finalCorrect : false) || ok,
+          syncStatus: 'SYNCED'
+        };
+      }
+      return nextProg;
     }
 
     function loadStoredRecord(key) {
@@ -838,7 +934,8 @@ window.CLT_CONFIG = {"mode":"gas","studentEndpoint":"","studentSiteBase":""};
       var num = typeof studentNo === 'number' ? studentNo : parseInt(String(studentNo || ''), 10);
       var pad = num < 10 ? '0' + num : String(num);
       var candidateKey = buildIdentityKey(joinCode, className + pad);
-      var existingRec = loadStoredRecord(candidateKey);
+      var isForceTakeover = Boolean(params && params.forceTakeover);
+      var existingRec = isForceTakeover ? null : loadStoredRecord(candidateKey);
       var existingToken = existingRec && existingRec.identity ? existingRec.identity.token : '';
 
       return callTransport('joinSession', {
@@ -847,12 +944,19 @@ window.CLT_CONFIG = {"mode":"gas","studentEndpoint":"","studentSiteBase":""};
         studentNo: num,
         activityId: cfg.activityId,
         activityVersion: cfg.activityVersion,
-        existingToken: existingToken
+        existingToken: existingToken,
+        forceTakeover: isForceTakeover
       }).then(function (res) {
         if (!res || !res.ok) {
-          var msg = (res && res.error && res.error.message) || '加入課堂失敗';
+          var errObj = (res && res.error) || {};
+          var msg = errObj.message || '加入課堂失敗';
           var err = new Error(msg);
-          err.code = (res && res.error && res.error.code) || 'SERVER_ERROR';
+          err.code = errObj.code || 'SERVER_ERROR';
+          err.canTakeover = Boolean(errObj.canTakeover);
+          err.reason = errObj.reason || '';
+          if (typeof errObj.remainingTakeovers === 'number') {
+            err.remainingTakeovers = errObj.remainingTakeovers;
+          }
           throw err;
         }
         var d = res.data;
@@ -885,8 +989,47 @@ window.CLT_CONFIG = {"mode":"gas","studentEndpoint":"","studentSiteBase":""};
         if (overlays && overlays.ended) overlays.ended.dismissed = false;
 
         persistRecord();
+        saveLastActivePointer(joinCode, d.studentIdentifier, identityKey);
         startPollingLoop();
         notifyListeners();
+
+        if (d.isExistingParticipant && Object.keys(progress).length === 0) {
+          var reqEpoch = sessionEpoch;
+          var applyOwnProgress = function (progRes) {
+            if (reqEpoch !== sessionEpoch || !identity) return d;
+            if (progRes && progRes.ok && progRes.data && Array.isArray(progRes.data.answers) && progRes.data.answers.length > 0) {
+              var rebuilt = rebuildProgressFromAnswers(progRes.data.answers);
+              if (Object.keys(progress).length === 0) {
+                progress = rebuilt;
+                persistRecord();
+                notifyListeners();
+              }
+            }
+            return d;
+          };
+          return callTransport('getOwnProgress', {
+            token: d.token,
+            sessionId: d.sessionId
+          }).then(function (progRes) {
+            if (progRes && !progRes.ok && progRes.error && progRes.error.code === 'RATE_LIMITED') {
+              return new Promise(function (resolve) {
+                setTimeout(function () {
+                  if (reqEpoch !== sessionEpoch || !identity) {
+                    resolve(d);
+                    return;
+                  }
+                  callTransport('getOwnProgress', {
+                    token: d.token,
+                    sessionId: d.sessionId
+                  }).then(applyOwnProgress).catch(function () { return d; }).then(resolve);
+                }, 1200);
+              });
+            }
+            return applyOwnProgress(progRes);
+          }).catch(function () {
+            return d;
+          });
+        }
         return d;
       });
     }
@@ -1199,12 +1342,23 @@ window.CLT_CONFIG = {"mode":"gas","studentEndpoint":"","studentSiteBase":""};
       }
     };
 
-    function leave() {
+    function leave(opts) {
+      var prevIdentity = identity;
+      var prevStatus = connStatus;
+      var prevKey = identityKey;
+      var skipServerRelease = Boolean(opts && opts.skipServerRelease);
+
       sessionEpoch += 1;
       stopped = true;
       clearTimers();
       if (activePointerKey && typeof global.sessionStorage !== 'undefined') {
         global.sessionStorage.removeItem(activePointerKey);
+      }
+      if (storageEnabled()) {
+        if (prevKey) {
+          try { global.localStorage.removeItem(prevKey); } catch (e) {}
+        }
+        clearLastActivePointerIfMatches(prevKey);
       }
       identity = null;
       identityKey = null;
@@ -1217,7 +1371,18 @@ window.CLT_CONFIG = {"mode":"gas","studentEndpoint":"","studentSiteBase":""};
       freshStateReceived = false;
       lastFreshStateAt = 0;
       connStatus = 'OK';
+      lastErrorMsg = '';
       notifyListeners();
+
+      if (prevIdentity && prevIdentity.token && prevStatus !== 'AUTH_ERROR' && !skipServerRelease) {
+        return callTransport('leaveSession', {
+          token: prevIdentity.token,
+          sessionId: prevIdentity.sessionId
+        }).catch(function () {
+          return null;
+        });
+      }
+      return Promise.resolve(null);
     }
 
     function setSimulatedFault(opts) {
@@ -1254,6 +1419,7 @@ window.CLT_CONFIG = {"mode":"gas","studentEndpoint":"","studentSiteBase":""};
       timer: timerApi,
       bindSection: bindSection,
       getIdentity: function () { return identity ? JSON.parse(JSON.stringify(identity)) : null; },
+      getSavedResumeCandidate: getSavedResumeCandidate,
       leave: leave,
       setSimulatedFault: setSimulatedFault
     };
@@ -1657,6 +1823,13 @@ if (typeof module !== 'undefined' && module.exports) {
     var classInput = document.getElementById('class-name');
     var noSelect = document.getElementById('student-no');
     var joinError = document.getElementById('join-error');
+    var resumeBanner = document.getElementById('resume-banner');
+    var resumeText = document.getElementById('resume-text');
+    var resumeBtn = document.getElementById('resume-btn');
+    var takeoverBox = document.getElementById('takeover-box');
+    var takeoverMsg = document.getElementById('takeover-msg');
+    var confirmTakeoverBtn = document.getElementById('confirm-takeover-btn');
+    var cancelTakeoverBtn = document.getElementById('cancel-takeover-btn');
     var studentBadge = document.getElementById('student-badge');
     var syncBadge = document.getElementById('sync-badge');
     var versionBadge = document.getElementById('version-badge');
@@ -1678,7 +1851,14 @@ if (typeof module !== 'undefined' && module.exports) {
       document.title = activity.title;
     }
 
-    // Populate student numbers 01..40 synchronously
+    // Populate student numbers 01..40 synchronously with empty placeholder to prevent accidental 01 selection
+    var placeholderOpt = document.createElement('option');
+    placeholderOpt.value = '';
+    placeholderOpt.textContent = '請選擇學號';
+    placeholderOpt.disabled = true;
+    placeholderOpt.selected = true;
+    noSelect.appendChild(placeholderOpt);
+    noSelect.required = true;
     for (var n = 1; n <= 40; n++) {
       var opt = document.createElement('option');
       var pad = n < 10 ? '0' + n : String(n);
@@ -1997,37 +2177,84 @@ if (typeof module !== 'undefined' && module.exports) {
       }
     }
 
-    joinForm.addEventListener('submit', function (e) {
-      e.preventDefault();
+    function hideTakeoverAndError() {
       joinError.hidden = true;
-      var code = joinCodeInput.value.trim();
-      var cls = classInput.value.trim();
-      var no = noSelect.value;
+      if (takeoverBox) takeoverBox.hidden = true;
+    }
+
+    function submitJoin(code, cls, no, forceTakeover) {
+      hideTakeoverAndError();
+      if (!no) {
+        joinError.textContent = '請先選擇學號（01–40）';
+        joinError.hidden = false;
+        return;
+      }
+      if (confirmTakeoverBtn) confirmTakeoverBtn.disabled = Boolean(forceTakeover);
       readyPromise.then(function () {
         return global.Classroom.joinSession({
           joinCode: code,
           className: cls,
-          studentNo: no
+          studentNo: no,
+          forceTakeover: Boolean(forceTakeover)
         });
       })
         .then(function () {
+          if (resumeBanner) resumeBanner.hidden = true;
           var hashSec = readHashSection() || (activity && activity.sections[0].id) || 'A';
           selectSection(hashSec, false);
         })
         .catch(function (err) {
           joinError.textContent = err.message || '加入課堂失敗';
           joinError.hidden = false;
+          if (err && err.canTakeover && takeoverBox) {
+            if (takeoverMsg) {
+              var remainTxt = typeof err.remainingTakeovers === 'number'
+                ? '（短時間內尚餘 ' + err.remainingTakeovers + ' 次自助接管機會）'
+                : '';
+              takeoverMsg.textContent = '確認要接管「' + cls.toUpperCase() + (String(no).length === 1 ? '0' + no : no) + '」嗎？原裝置將被自動登出。' + remainTxt;
+            }
+            takeoverBox.hidden = false;
+          }
+        })
+        .then(function () {
+          if (confirmTakeoverBtn) confirmTakeoverBtn.disabled = false;
         });
+    }
+
+    joinForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      submitJoin(joinCodeInput.value.trim(), classInput.value.trim(), noSelect.value, false);
     });
+
+    [joinCodeInput, classInput, noSelect].forEach(function (el) {
+      if (!el) return;
+      el.addEventListener('input', hideTakeoverAndError);
+      el.addEventListener('change', hideTakeoverAndError);
+    });
+
+    if (confirmTakeoverBtn) {
+      confirmTakeoverBtn.addEventListener('click', function () {
+        submitJoin(joinCodeInput.value.trim(), classInput.value.trim(), noSelect.value, true);
+      });
+    }
+
+    if (cancelTakeoverBtn) {
+      cancelTakeoverBtn.addEventListener('click', function () {
+        hideTakeoverAndError();
+        noSelect.focus();
+      });
+    }
 
     if (rejoinBtn) {
       rejoinBtn.addEventListener('click', function () {
-        global.Classroom.leave();
+        hideTakeoverAndError();
+        global.Classroom.leave({ skipServerRelease: true });
       });
     }
 
     if (leaveBtn) {
       leaveBtn.addEventListener('click', function () {
+        hideTakeoverAndError();
         global.Classroom.leave();
       });
     }
@@ -2084,6 +2311,19 @@ if (typeof module !== 'undefined' && module.exports) {
         var initialSec = readHashSection() || activity.sections[0].id;
         selectSection(initialSec, false);
         renderUI(ev);
+        if (!global.Classroom.getIdentity() && preCode && resumeBanner && resumeBtn && resumeText && typeof global.Classroom.getSavedResumeCandidate === 'function') {
+          var cand = global.Classroom.getSavedResumeCandidate(preCode);
+          if (cand) {
+            resumeText.textContent = '偵測到你剛才曾在此裝置使用「' + cand.studentIdentifier + '」進入課堂。';
+            resumeBanner.hidden = false;
+            resumeBtn.onclick = function () {
+              joinCodeInput.value = cand.joinCode;
+              classInput.value = cand.className;
+              noSelect.value = cand.studentNo;
+              submitJoin(cand.joinCode, cand.className, cand.studentNo, false);
+            };
+          }
+        }
       });
     });
   }

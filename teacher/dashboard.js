@@ -82,6 +82,7 @@
   var optimisticState = null;
   var controlPendingCount = 0;
   var currentParticipants = [];
+  var currentConflicts = [];
   var answersBySession = {}; // { [sessionId]: { cursor: 0, list: [], seen: {} } }
   var lastStats = null;
   var lastQMetaMap = {};
@@ -149,6 +150,10 @@
   var confirmEndBtn = document.getElementById('confirm-end-btn');
   var cancelEndBtn = document.getElementById('cancel-end-btn');
   var exportCsvBtn = document.getElementById('export-csv-btn');
+  var toggleOnlineTakeoverChk = document.getElementById('toggle-online-takeover');
+  var conflictAlertBox = document.getElementById('conflict-alert-box');
+  var conflictAlertCount = document.getElementById('conflict-alert-count');
+  var conflictAlertList = document.getElementById('conflict-alert-list');
 
   var ackSummary = document.getElementById('ack-summary');
   var ackUnconfirmed = document.getElementById('ack-unconfirmed');
@@ -316,6 +321,9 @@
     });
   }
 
+  var renderedConflictsKey = '';
+  var conflictRowNodes = {}; // { [pid]: { idStrong, badgeEl, descSpan, relCBtn, rstCBtn } }
+
   var renderedSectionsKey = '';
   var secControlNodes = {}; // { [secId]: { badge, btn } }
   var quickActionBtns = [];
@@ -333,20 +341,46 @@
     renderDashboard();
   });
 
-  matrixBody.addEventListener('click', function (ev) {
+  function handleReleaseAction(ev) {
     var relBtn = ev.target && ev.target.closest ? ev.target.closest('button[data-release-pid]') : null;
     if (relBtn) {
       var relPid = relBtn.getAttribute('data-release-pid');
       if (relPid && !relBtn.disabled) {
         mutateControl('releaseStudent', {
           sessionId: currentSessionId,
-          participantId: relPid
+          participantId: relPid,
+          resetProgress: false
         }).then(function () {
           return refreshDashboard();
         });
       }
-      return;
+      return true;
     }
+    var rstBtn = ev.target && ev.target.closest ? ev.target.closest('button[data-reset-pid]') : null;
+    if (rstBtn) {
+      var rstPid = rstBtn.getAttribute('data-reset-pid');
+      if (rstPid && !rstBtn.disabled) {
+        mutateControl('releaseStudent', {
+          sessionId: currentSessionId,
+          participantId: rstPid,
+          resetProgress: true
+        }).then(function () {
+          return refreshDashboard();
+        });
+      }
+      return true;
+    }
+    return false;
+  }
+
+  if (conflictAlertList) {
+    conflictAlertList.addEventListener('click', function (ev) {
+      handleReleaseAction(ev);
+    });
+  }
+
+  matrixBody.addEventListener('click', function (ev) {
+    if (handleReleaseAction(ev)) return;
     var td = ev.target && ev.target.closest ? ev.target.closest('td[data-qid][data-pid]') : null;
     if (!td || td.getAttribute('data-has-data') !== '1') return;
     selectedDetail = {
@@ -1129,6 +1163,11 @@
       clearAnnBtn.disabled = true;
       endSessionBtn.disabled = true;
       exportCsvBtn.disabled = true;
+      if (toggleOnlineTakeoverChk) {
+        toggleOnlineTakeoverChk.disabled = true;
+        toggleOnlineTakeoverChk.checked = true;
+      }
+      if (conflictAlertBox) conflictAlertBox.hidden = true;
       renderedSectionsKey = '';
       renderedFilterKey = '';
       secFilterBtns = {};
@@ -1199,6 +1238,10 @@
     clearAnnBtn.disabled = isEnded;
     endSessionBtn.disabled = isEnded;
     exportCsvBtn.disabled = false;
+    if (toggleOnlineTakeoverChk) {
+      toggleOnlineTakeoverChk.disabled = isEnded;
+      toggleOnlineTakeoverChk.checked = viewState.allowOnlineTakeover !== false;
+    }
 
     if (document.activeElement !== announcementInput && announcementInput.value === '' && viewState.announcement) {
       announcementInput.value = viewState.announcement;
@@ -1241,6 +1284,105 @@
     var displayNameByPid = Object.create(null);
     for (var dni = 0; dni < stats.rows.length; dni++) {
       displayNameByPid[stats.rows[dni].participant.participant_id] = getDisplayStudentName(stats.rows[dni], dni);
+    }
+
+    // Conflict / Takeover alerts (updated in-place by participantId so buttons keep identity across polls)
+    if (conflictAlertBox && conflictAlertList && conflictAlertCount) {
+      var visibleConflicts = isEnded ? [] : (currentConflicts || []);
+      if (visibleConflicts.length === 0) {
+        renderedConflictsKey = '';
+        conflictRowNodes = {};
+        conflictAlertBox.hidden = true;
+        conflictAlertList.textContent = '';
+      } else {
+        conflictAlertBox.hidden = false;
+        conflictAlertCount.textContent = String(visibleConflicts.length);
+        var nextConflictsKey = visibleConflicts.map(function (c) { return c.participantId; }).join('|');
+        if (nextConflictsKey !== renderedConflictsKey) {
+          renderedConflictsKey = nextConflictsKey;
+          conflictRowNodes = {};
+          conflictAlertList.textContent = '';
+          for (var ci = 0; ci < visibleConflicts.length; ci++) {
+            var cf = visibleConflicts[ci];
+            var itemEl = document.createElement('div');
+            itemEl.className = 'conflict-item';
+            itemEl.setAttribute('data-conflict-pid', cf.participantId);
+
+            var metaEl = document.createElement('div');
+            metaEl.className = 'conflict-meta';
+
+            var idStrong = document.createElement('strong');
+            metaEl.appendChild(idStrong);
+
+            var badgeEl = document.createElement('span');
+            metaEl.appendChild(badgeEl);
+
+            var descSpan = document.createElement('span');
+            metaEl.appendChild(descSpan);
+
+            var actEl = document.createElement('div');
+            actEl.className = 'conflict-actions';
+
+            var relCBtn = document.createElement('button');
+            relCBtn.type = 'button';
+            relCBtn.className = 'btn btn-sm btn-primary';
+            relCBtn.setAttribute('data-release-pid', cf.participantId);
+            relCBtn.textContent = '放行（保留作答）';
+            actEl.appendChild(relCBtn);
+
+            var rstCBtn = document.createElement('button');
+            rstCBtn.type = 'button';
+            rstCBtn.className = 'btn btn-sm btn-danger';
+            rstCBtn.setAttribute('data-reset-pid', cf.participantId);
+            rstCBtn.textContent = '清空並放行';
+            actEl.appendChild(rstCBtn);
+
+            itemEl.appendChild(metaEl);
+            itemEl.appendChild(actEl);
+            conflictAlertList.appendChild(itemEl);
+            conflictRowNodes[cf.participantId] = {
+              idStrong: idStrong,
+              badgeEl: badgeEl,
+              descSpan: descSpan,
+              relCBtn: relCBtn,
+              rstCBtn: rstCBtn
+            };
+          }
+        }
+        for (var uci = 0; uci < visibleConflicts.length; uci++) {
+          var ucf = visibleConflicts[uci];
+          var cNodes = conflictRowNodes[ucf.participantId];
+          if (!cNodes) continue;
+          var displayId = anonymousMode
+            ? (displayNameByPid[ucf.participantId] || '學生')
+            : ucf.studentIdentifier;
+          if (cNodes.idStrong.textContent !== displayId) {
+            cNodes.idStrong.textContent = displayId;
+          }
+          var badgeCls = '';
+          var badgeTxt = '';
+          var reasonText = '';
+          if (ucf.status === 'WAITING_RELEASE') {
+            badgeCls = 'badge badge-danger';
+            badgeTxt = '待處理衝突';
+            if (ucf.reason === 'TAKEOVER_LOCKED') {
+              reasonText = '已達接管上限，需老師點擊放行';
+            } else if (ucf.reason === 'TEACHER_APPROVAL_ONLY') {
+              reasonText = '已設為僅限老師放行，等待你操作';
+            } else {
+              reasonText = '在線學號衝突：等待學生確認接管或老師放行';
+            }
+          } else {
+            badgeCls = 'badge badge-warn';
+            badgeTxt = '已接管';
+            reasonText = '已由學生確認接管 ' + (ucf.takeoverCount || 1) + ' 次';
+          }
+          if (cNodes.badgeEl.className !== badgeCls) cNodes.badgeEl.className = badgeCls;
+          if (cNodes.badgeEl.textContent !== badgeTxt) cNodes.badgeEl.textContent = badgeTxt;
+          var fullDesc = reasonText + (ucf.lastEventAt ? '（' + ucf.lastEventAt.slice(11, 19) + '）' : '');
+          if (cNodes.descSpan.textContent !== fullDesc) cNodes.descSpan.textContent = fullDesc;
+        }
+      }
     }
 
     // Ack summary
@@ -1447,11 +1589,21 @@
         tr.appendChild(tdAck);
 
         var tdAct = document.createElement('td');
+        var actWrap = document.createElement('div');
+        actWrap.className = 'matrix-act-group';
         var relBtn = document.createElement('button');
         relBtn.type = 'button';
         relBtn.className = 'btn btn-sm';
         relBtn.setAttribute('data-release-pid', bRow.participant.participant_id);
-        tdAct.appendChild(relBtn);
+        var rstBtn = document.createElement('button');
+        rstBtn.type = 'button';
+        rstBtn.className = 'btn btn-sm';
+        rstBtn.setAttribute('data-reset-pid', bRow.participant.participant_id);
+        rstBtn.textContent = '清空';
+        rstBtn.title = '清空此學號誤佔紀錄並讓真本人重新作答';
+        actWrap.appendChild(relBtn);
+        actWrap.appendChild(rstBtn);
+        tdAct.appendChild(actWrap);
         tr.appendChild(tdAct);
 
         matrixBody.appendChild(tr);
@@ -1463,7 +1615,8 @@
           tdFinal: tdFinal,
           tdSeen: tdSeen,
           tdAck: tdAck,
-          relBtn: relBtn
+          relBtn: relBtn,
+          rstBtn: rstBtn
         });
       }
     }
@@ -1529,6 +1682,9 @@
       rNodes.tdAck.textContent = 'v' + (row.participant.last_acknowledged_state_version || 0);
       rNodes.relBtn.textContent = row.participant.is_released ? '已重設' : '重設裝置';
       rNodes.relBtn.disabled = isEnded || row.participant.is_released;
+      if (rNodes.rstBtn) {
+        rNodes.rstBtn.disabled = isEnded;
+      }
     }
 
     // Live-update open detail panel & live wrong-answer summary cards
@@ -1784,6 +1940,7 @@
       currentSession = res.data.session;
       applyStateIfNewer(res.data.state);
       currentParticipants = res.data.participants || [];
+      currentConflicts = res.data.conflicts || [];
       var newAns = res.data.answers || [];
       if (!bucket.seen) bucket.seen = Object.create(null);
       for (var ai = 0; ai < newAns.length; ai++) {
@@ -1830,6 +1987,7 @@
       currentSession = res.data.session;
       currentState = res.data.state;
       currentParticipants = [];
+      currentConflicts = [];
       answersBySession[currentSessionId] = { cursor: 0, list: [] };
       sectionFilter = 'ALL';
       wrongScope = 'ALL';
@@ -1886,6 +2044,15 @@
         hideStandardAnswer: hideStandardAnswer
       });
       copyTextWithFeedback(txt, copyWrongSummaryBtn, '複製錯答摘要');
+    });
+  }
+
+  if (toggleOnlineTakeoverChk) {
+    toggleOnlineTakeoverChk.addEventListener('change', function () {
+      var checked = Boolean(toggleOnlineTakeoverChk.checked);
+      mutateControl('setJoinPolicy', { sessionId: currentSessionId, allowOnlineTakeover: checked }, function (draft) {
+        draft.allowOnlineTakeover = checked;
+      });
     });
   }
 
@@ -1947,6 +2114,7 @@
       var d = res.data || {};
       answersBySession = {};
       currentParticipants = [];
+      currentConflicts = [];
       closeDetailPanel();
       archiveResultEl.textContent = '';
       var msg = document.createElement('span');
@@ -2048,6 +2216,7 @@
         currentSession = null;
         currentState = null;
         currentParticipants = [];
+        currentConflicts = [];
         sectionFilter = 'ALL';
         studentFilter = 'ALL';
         wrongScope = 'ALL';

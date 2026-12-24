@@ -25,6 +25,9 @@ var CLTCommon = (function () {
   var MAX_ANSWERS_PER_SYNC = 30;
   var GRACE_WINDOW_MS = 10000;
   var DEFAULT_POLL_MS = 3000;
+  var IDLE_TAKEOVER_MS = 45000;
+  var TAKEOVER_WINDOW_MS = 120000;
+  var MAX_ONLINE_TAKEOVERS_PER_WINDOW = 2;
 
   function ok(data, serverTime) {
     return {
@@ -34,21 +37,32 @@ var CLTCommon = (function () {
     };
   }
 
-  function fail(code, message, serverTime) {
+  function fail(code, message, serverTime, details) {
+    var errObj = {
+      code: code || ERROR_CODES.SERVER_ERROR,
+      message: message || '系統發生錯誤，請稍後再試'
+    };
+    if (details && typeof details === 'object' && !Array.isArray(details)) {
+      var keys = Object.keys(details);
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        if (k !== 'code' && k !== 'message') {
+          errObj[k] = details[k];
+        }
+      }
+    }
     return {
       ok: false,
-      error: {
-        code: code || ERROR_CODES.SERVER_ERROR,
-        message: message || '系統發生錯誤，請稍後再試'
-      },
+      error: errObj,
       serverTime: typeof serverTime === 'number' ? serverTime : Date.now()
     };
   }
 
-  function AppError(code, message) {
+  function AppError(code, message, details) {
     var err = new Error(message);
     err.code = code;
     err.isAppError = true;
+    err.details = (details && typeof details === 'object' && !Array.isArray(details)) ? details : null;
     return err;
   }
 
@@ -233,7 +247,8 @@ var CLTCommon = (function () {
       sections: parsed.sections && typeof parsed.sections === 'object' ? parsed.sections : { A: 'OPEN', B: 'LOCKED', C: 'LOCKED' },
       changed: parsed.changed && typeof parsed.changed === 'object' ? parsed.changed : {},
       pause: parsed.pause && typeof parsed.pause === 'object' ? parsed.pause : { v: 0, t: 0 },
-      end: parsed.end && typeof parsed.end === 'object' ? parsed.end : { v: 0, t: 0 }
+      end: parsed.end && typeof parsed.end === 'object' ? parsed.end : { v: 0, t: 0 },
+      allowOnlineTakeover: parsed.allowOnlineTakeover !== false
     };
   }
 
@@ -252,7 +267,8 @@ var CLTCommon = (function () {
       announcement: stateRow.announcement || '',
       stateVersion: Number(stateRow.state_version) || 1,
       updatedAt: stateRow.updated_at,
-      pollMs: typeof pollMs === 'number' ? pollMs : DEFAULT_POLL_MS
+      pollMs: typeof pollMs === 'number' ? pollMs : DEFAULT_POLL_MS,
+      allowOnlineTakeover: internal.allowOnlineTakeover !== false
     };
   }
 
@@ -363,6 +379,9 @@ var CLTCommon = (function () {
     MAX_ANSWERS_PER_SYNC: MAX_ANSWERS_PER_SYNC,
     GRACE_WINDOW_MS: GRACE_WINDOW_MS,
     DEFAULT_POLL_MS: DEFAULT_POLL_MS,
+    IDLE_TAKEOVER_MS: IDLE_TAKEOVER_MS,
+    TAKEOVER_WINDOW_MS: TAKEOVER_WINDOW_MS,
+    MAX_ONLINE_TAKEOVERS_PER_WINDOW: MAX_ONLINE_TAKEOVERS_PER_WINDOW,
     ok: ok,
     fail: fail,
     AppError: AppError,

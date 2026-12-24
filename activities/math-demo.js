@@ -71,6 +71,13 @@
     var classInput = document.getElementById('class-name');
     var noSelect = document.getElementById('student-no');
     var joinError = document.getElementById('join-error');
+    var resumeBanner = document.getElementById('resume-banner');
+    var resumeText = document.getElementById('resume-text');
+    var resumeBtn = document.getElementById('resume-btn');
+    var takeoverBox = document.getElementById('takeover-box');
+    var takeoverMsg = document.getElementById('takeover-msg');
+    var confirmTakeoverBtn = document.getElementById('confirm-takeover-btn');
+    var cancelTakeoverBtn = document.getElementById('cancel-takeover-btn');
     var studentBadge = document.getElementById('student-badge');
     var syncBadge = document.getElementById('sync-badge');
     var versionBadge = document.getElementById('version-badge');
@@ -92,7 +99,14 @@
       document.title = activity.title;
     }
 
-    // Populate student numbers 01..40 synchronously
+    // Populate student numbers 01..40 synchronously with empty placeholder to prevent accidental 01 selection
+    var placeholderOpt = document.createElement('option');
+    placeholderOpt.value = '';
+    placeholderOpt.textContent = '請選擇學號';
+    placeholderOpt.disabled = true;
+    placeholderOpt.selected = true;
+    noSelect.appendChild(placeholderOpt);
+    noSelect.required = true;
     for (var n = 1; n <= 40; n++) {
       var opt = document.createElement('option');
       var pad = n < 10 ? '0' + n : String(n);
@@ -411,37 +425,84 @@
       }
     }
 
-    joinForm.addEventListener('submit', function (e) {
-      e.preventDefault();
+    function hideTakeoverAndError() {
       joinError.hidden = true;
-      var code = joinCodeInput.value.trim();
-      var cls = classInput.value.trim();
-      var no = noSelect.value;
+      if (takeoverBox) takeoverBox.hidden = true;
+    }
+
+    function submitJoin(code, cls, no, forceTakeover) {
+      hideTakeoverAndError();
+      if (!no) {
+        joinError.textContent = '請先選擇學號（01–40）';
+        joinError.hidden = false;
+        return;
+      }
+      if (confirmTakeoverBtn) confirmTakeoverBtn.disabled = Boolean(forceTakeover);
       readyPromise.then(function () {
         return global.Classroom.joinSession({
           joinCode: code,
           className: cls,
-          studentNo: no
+          studentNo: no,
+          forceTakeover: Boolean(forceTakeover)
         });
       })
         .then(function () {
+          if (resumeBanner) resumeBanner.hidden = true;
           var hashSec = readHashSection() || (activity && activity.sections[0].id) || 'A';
           selectSection(hashSec, false);
         })
         .catch(function (err) {
           joinError.textContent = err.message || '加入課堂失敗';
           joinError.hidden = false;
+          if (err && err.canTakeover && takeoverBox) {
+            if (takeoverMsg) {
+              var remainTxt = typeof err.remainingTakeovers === 'number'
+                ? '（短時間內尚餘 ' + err.remainingTakeovers + ' 次自助接管機會）'
+                : '';
+              takeoverMsg.textContent = '確認要接管「' + cls.toUpperCase() + (String(no).length === 1 ? '0' + no : no) + '」嗎？原裝置將被自動登出。' + remainTxt;
+            }
+            takeoverBox.hidden = false;
+          }
+        })
+        .then(function () {
+          if (confirmTakeoverBtn) confirmTakeoverBtn.disabled = false;
         });
+    }
+
+    joinForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      submitJoin(joinCodeInput.value.trim(), classInput.value.trim(), noSelect.value, false);
     });
+
+    [joinCodeInput, classInput, noSelect].forEach(function (el) {
+      if (!el) return;
+      el.addEventListener('input', hideTakeoverAndError);
+      el.addEventListener('change', hideTakeoverAndError);
+    });
+
+    if (confirmTakeoverBtn) {
+      confirmTakeoverBtn.addEventListener('click', function () {
+        submitJoin(joinCodeInput.value.trim(), classInput.value.trim(), noSelect.value, true);
+      });
+    }
+
+    if (cancelTakeoverBtn) {
+      cancelTakeoverBtn.addEventListener('click', function () {
+        hideTakeoverAndError();
+        noSelect.focus();
+      });
+    }
 
     if (rejoinBtn) {
       rejoinBtn.addEventListener('click', function () {
-        global.Classroom.leave();
+        hideTakeoverAndError();
+        global.Classroom.leave({ skipServerRelease: true });
       });
     }
 
     if (leaveBtn) {
       leaveBtn.addEventListener('click', function () {
+        hideTakeoverAndError();
         global.Classroom.leave();
       });
     }
@@ -498,6 +559,19 @@
         var initialSec = readHashSection() || activity.sections[0].id;
         selectSection(initialSec, false);
         renderUI(ev);
+        if (!global.Classroom.getIdentity() && preCode && resumeBanner && resumeBtn && resumeText && typeof global.Classroom.getSavedResumeCandidate === 'function') {
+          var cand = global.Classroom.getSavedResumeCandidate(preCode);
+          if (cand) {
+            resumeText.textContent = '偵測到你剛才曾在此裝置使用「' + cand.studentIdentifier + '」進入課堂。';
+            resumeBanner.hidden = false;
+            resumeBtn.onclick = function () {
+              joinCodeInput.value = cand.joinCode;
+              classInput.value = cand.className;
+              noSelect.value = cand.studentNo;
+              submitJoin(cand.joinCode, cand.className, cand.studentNo, false);
+            };
+          }
+        }
       });
     });
   }
